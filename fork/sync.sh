@@ -22,7 +22,7 @@ fail() { printf 'fork-sync: %s\n' "$*" >&2; exit 1; }
 VERSION="${1:-}"
 if [ -z "$VERSION" ]; then
   VERSION="$(ssh -o ConnectTimeout=8 "$PRIMARY" \
-    'defaults read "/Applications/T3 Code.app/Contents/Info" CFBundleShortVersionString' 2>/dev/null)" ||
+    'defaults read "/Applications/T3 Code (Beta).app/Contents/Info" CFBundleShortVersionString' 2>/dev/null)" ||
     fail "could not read the desktop app version on $PRIMARY; pass a version"
 fi
 TAG="v$VERSION"
