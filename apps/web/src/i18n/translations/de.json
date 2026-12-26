@@ -9757,6 +9757,10 @@
     ]
   ],
   "1f7eedafdb6423d7": "Nachricht wird gesendet",
+  "308343709b2e4a8c": "CPU",
+  "4be333e88f231b87": [["count"], " CPUs"],
+  "6f085535cdc38c20": "RAM",
+  "240f284e6687da32": [["used"], " / ", ["total"], " used"],
   "25c5ce0cd564a6eb": [["option"], " an"],
   "e124560813bfaf77": [["option"], " aus"],
   "32cf7644d9c2ba41": "Standard",
@@ -23644,6 +23648,7 @@
   "aefb74928bd5de6a": "Erledigen",
   "4412f47232ce48f8": "Übergeben",
   "5ca008b1629ffacb": ["Pull Requests: ", ["count"]],
+  "84ec3a4f442055df": ["Neuer Thread in ", ["name"]],
   "41c31c6ea26aba37": "Organisieren",
   "cdba86ce40c29852": "Übergeben",
   "1957ad8996a70911": [

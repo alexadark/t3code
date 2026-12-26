@@ -9733,6 +9733,10 @@
     ]
   ],
   "1f7eedafdb6423d7": "Envoi du message",
+  "308343709b2e4a8c": "CPU",
+  "4be333e88f231b87": [["count"], " CPUs"],
+  "6f085535cdc38c20": "RAM",
+  "240f284e6687da32": [["used"], " / ", ["total"], " used"],
   "25c5ce0cd564a6eb": [["option"], " activé"],
   "e124560813bfaf77": [["option"], " désactivé"],
   "32cf7644d9c2ba41": "Par défaut",
@@ -23685,6 +23689,7 @@
   "aefb74928bd5de6a": "Clore",
   "4412f47232ce48f8": "Transférer",
   "5ca008b1629ffacb": ["Pull requests : ", ["count"]],
+  "84ec3a4f442055df": ["Nouveau fil dans ", ["name"]],
   "41c31c6ea26aba37": "Organiser",
   "cdba86ce40c29852": "Transférer",
   "1957ad8996a70911": [

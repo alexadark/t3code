@@ -2176,6 +2176,36 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
     return threads.length > 0 ? { row, group: outline.group, threads } : null;
   };
+  // Grouped threads dragged onto their own folder's header or loose rows leave their group.
+  const resolveUngroupMove = (point: { x: number; y: number }) => {
+    const key = contextDragKeyRef.current;
+    if (!listsFoldersRef.current || key === null || groupDragThreads(key).length > 0) return null;
+    const target = document
+      .elementFromPoint(point.x, point.y)
+      ?.closest<HTMLElement>('[data-sidebar-row^="folder:"], [data-sidebar-parent^="folder:"]');
+    const rowId = target?.dataset.sidebarRow?.startsWith("folder:")
+      ? target.dataset.sidebarRow
+      : target?.dataset.sidebarParent;
+    const folder = rowId
+      ? projectGroupsRef.current.find((group) => sidebarFolderRowId(group.projectKey) === rowId)
+      : undefined;
+    const row =
+      folder && rowId
+        ? document.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(rowId)}"]`)
+        : null;
+    if (!folder || !row) return null;
+    const threads = contextDragThreads().flatMap((ref) => {
+      const thread = threadByKeyRef.current.get(scopedThreadKey(ref));
+      return thread?.group &&
+        folder.memberProjects.some(
+          (project) =>
+            project.environmentId === thread.environmentId && project.id === thread.projectId,
+        )
+        ? [thread]
+        : [];
+    });
+    return threads.length > 0 ? { row, threads } : null;
+  };
   const showFolderMoveTarget = (row: HTMLElement | null) => {
     if (folderMoveRowRef.current === row) return;
     folderMoveRowRef.current?.removeAttribute("data-thread-move-over");
@@ -2209,19 +2239,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     else updateDragState();
     const folderMove = contextDrag ? null : resolveFolderMove(point);
     const groupMove = contextDrag || folderMove ? null : resolveGroupMove(point);
-    showFolderMoveTarget(folderMove?.row ?? groupMove?.row ?? null);
+    const ungroupMove = contextDrag || folderMove || groupMove ? null : resolveUngroupMove(point);
+    showFolderMoveTarget(folderMove?.row ?? groupMove?.row ?? ungroupMove?.row ?? null);
     if (!contextDrag) {
       if (scroll?.outside) {
         scroll.outside = false;
         scroll.viewport.scrollTop = scroll.top + scroll.labelHeight;
       }
-      if (folderMove === null && groupMove === null) {
+      if (folderMove === null && groupMove === null && ungroupMove === null) {
         endThreadContextDrag();
         return false;
       }
       moveThreadContextDragGhost(point, {
-        title: groupMove ? groupMove.group.name : folderMove?.thread.title.trim() || gt`Thread`,
-        count: groupMove?.threads.length ?? 1,
+        title: groupMove
+          ? groupMove.group.name
+          : ungroupMove
+            ? gt`Remove from group`
+            : folderMove?.thread.title.trim() || gt`Thread`,
+        count: groupMove?.threads.length ?? ungroupMove?.threads.length ?? 1,
       });
       return true;
     }
@@ -2251,6 +2286,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (groupMove) {
       const { group, threads } = groupMove;
       void setThreadGroupsRef.current?.(threads.map((thread) => ({ thread, group })));
+      return true;
+    }
+    const ungroupMove = resolveUngroupMove(point);
+    if (ungroupMove) {
+      void setThreadGroupsRef.current?.(ungrouped(ungroupMove.threads));
       return true;
     }
     if (!pointerOutsideThreadList(point)) return false;
@@ -4262,8 +4302,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const renderGroupHeading = (
                       outline: NonNullable<ReturnType<typeof groupOutlines.get>>,
                       draggable: boolean,
-                      folderRow?: string,
+                      folder?: SidebarProjectSnapshot,
                     ) => {
+                      const folderRow = folder ? sidebarFolderRowId(folder.projectKey) : undefined;
                       const pinTargets = groupPinTargets(outline);
                       return (
                         <SidebarThreadGroup
@@ -4281,6 +4322,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           contextDrag={isContextDrag}
                           draggable={draggable}
                           folderRow={folderRow}
+                          inFolder={
+                            folder
+                              ? (projectRef) =>
+                                  folder.memberProjects.some(
+                                    (project) =>
+                                      project.environmentId === projectRef.environmentId &&
+                                      project.id === projectRef.projectId,
+                                  )
+                              : undefined
+                          }
                           timestampFormat={timestampFormat}
                           onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
                           onWake={() => {
@@ -4386,7 +4437,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             const outline = outlines.get(threadKey);
                             if (outline && !headed.has(outline.id)) {
                               headed.add(outline.id);
-                              items.push(renderGroupHeading(outline, false, folderRow));
+                              items.push(renderGroupHeading(outline, false, folder.group));
                             }
                             // A collapsed group keeps the open thread's row.
                             if (outline?.collapsed && threadKey !== routeRowThreadKey) continue;
