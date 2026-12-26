@@ -73,7 +73,8 @@ export function shouldShowEnvironmentIndicator(input: {
   canPickEnvironment: boolean;
 }): boolean {
   if (input.canPickEnvironment) return true;
-  return input.activeEnvironment !== null && !input.activeEnvironment.isPrimary;
+  // Fork customization: name the machine for local projects too, not only remote ones.
+  return input.activeEnvironment !== null;
 }
 
 /** Whether a new thread here may choose between Current checkout and New worktree. */

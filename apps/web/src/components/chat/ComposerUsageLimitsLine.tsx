@@ -10,7 +10,6 @@ import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { Fragment } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -63,32 +62,45 @@ export function ComposerUsageLimitsLine({
   return (
     <div
       data-composer-usage-limits
-      className="flex min-w-0 items-center gap-x-1.5 overflow-hidden px-3 pt-1 text-3xs whitespace-nowrap text-muted-foreground tabular-nums"
+      className="flex min-w-0 items-center overflow-hidden px-2.5 pt-1.5 pb-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
     >
       <Link
         to="/usage"
-        className="flex min-w-0 items-center gap-x-1.5 truncate outline-none hover:text-foreground focus-visible:underline"
+        className="flex min-w-0 items-center gap-x-4 truncate rounded-md outline-none hover:text-foreground focus-visible:underline"
       >
-        {readings.map(({ key, reading: { window, displayed, tone, next } }, index) => {
+        {readings.map(({ key, reading: { window, displayed, left, tone, next } }) => {
           const resetsAt = "members" in window ? next?.member.window.resetsAt : window.resetsAt;
           const resetAt = resetsAt ? Date.parse(resetsAt) : Number.NaN;
           const reset = resetAt > now ? formatDuration(resetAt - now, m) : null;
           return (
-            <Fragment key={key}>
-              {index > 0 ? <span aria-hidden>·</span> : null}
-              <span className="inline-flex items-baseline gap-1">
-                <span>{window.label}</span>
+            <span key={key} className="inline-flex items-center gap-1.5">
+              <span>{window.label}</span>
+              <span
+                aria-hidden
+                className="relative h-1.5 w-10 overflow-hidden rounded-full bg-foreground/10"
+              >
                 <span
-                  className={cn("font-medium", tone ? limitValueColor(tone) : "text-foreground/80")}
-                >
-                  {displayed}%
-                </span>
-                {reset ? <span className="opacity-70">↻ {reset}</span> : null}
+                  className={cn(
+                    "absolute inset-y-0 start-0 rounded-full",
+                    tone === "error"
+                      ? "bg-error"
+                      : tone === "warning"
+                        ? "bg-warning"
+                        : "bg-primary",
+                  )}
+                  style={{ width: `${Math.max(0, Math.min(100, left))}%` }}
+                />
               </span>
-            </Fragment>
+              <span
+                className={cn("font-medium", tone ? limitValueColor(tone) : "text-foreground/90")}
+              >
+                {displayed}%
+              </span>
+              {reset ? <span className="opacity-70">↻ {reset}</span> : null}
+            </span>
           );
         })}
-        <span className="opacity-70">
+        <span className="opacity-60">
           {showUsed
             ? gt({ context: "consumed usage" })`Used`
             : gt({ context: "remaining usage" })`Left`}

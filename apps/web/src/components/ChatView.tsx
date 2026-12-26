@@ -4645,14 +4645,14 @@ export default function ChatView(props: ChatViewProps) {
                             )}
                           </div>
                         </ComposerSurface.Host>
-                        <ComposerUsageLimitsLine
-                          environmentId={activeThread.environmentId}
-                          providerInstanceId={activeProviderInstanceId}
-                          model={activeUsageModel}
-                          sources={serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES}
-                          cwd={gitCwd}
-                        />
-                        <div className="min-h-0">
+                        <div className="min-h-0" data-fork-composer-footer>
+                          <ComposerUsageLimitsLine
+                            environmentId={activeThread.environmentId}
+                            providerInstanceId={activeProviderInstanceId}
+                            model={activeUsageModel}
+                            sources={serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES}
+                            cwd={gitCwd}
+                          />
                           <div
                             data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                             className="relative z-0"
