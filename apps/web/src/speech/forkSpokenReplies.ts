@@ -14,6 +14,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readPreparedConnection } from "../state/session";
 import { environmentThreadDetails } from "../state/threads";
 import type { SessionPhase } from "../types";
+import { forkVoiceModeActive } from "../components/chat/forkReplyModes";
 import { unlockForkAudioOnGestures } from "./forkAudioUnlock";
 import { readAloudController } from "./readAloud";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
@@ -53,7 +54,13 @@ export function markForkDictatedDraft(draftKey: string): void {
 }
 
 // Any gesture counts: dictation can commit its text during the send tap itself, after it.
-unlockForkAudioOnGestures(readForkSpokenRepliesEnabled);
+unlockForkAudioOnGestures(() => readForkSpokenRepliesEnabled() || forkVoiceModeActive());
+
+/** Voice mode sent a message: its reply is spoken whether or not it was dictated. */
+export function forkSpeakNextReply(): void {
+  if (getClientSettings().readAloud.provider === "off") return;
+  pending = { sentAt: Date.now() };
+}
 
 /** The draft `draftKey` was sent: its reply is spoken when dictation contributed to it. */
 export function forkDraftSent(draftKey: string): void {

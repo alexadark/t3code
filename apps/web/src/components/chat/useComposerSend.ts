@@ -70,6 +70,8 @@ import {
 } from "../../composer-logic";
 import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
 import { recordPromptSent } from "../GitHubStarPrompt";
+import { forkSpeakNextReply } from "../../speech/forkSpokenReplies";
+import { forkReplyMode, forkTextForSend } from "./forkReplyModes";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
@@ -1222,8 +1224,11 @@ export function useComposerSend(input: ComposerSendInput) {
       model: ctxSelectedModel,
       models: ctxSelectedProviderModels,
       effort: ctxSelectedPromptEffort,
-      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      text: messageTextForSend
+        ? forkTextForSend(threadIdForSend, messageTextForSend)
+        : ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
     });
+    if (forkReplyMode(threadIdForSend) === "voice") forkSpeakNextReply();
     if (
       isCurrentRouteThread() &&
       composerRef.current?.validateProviderInput(outgoingMessageText) === false
