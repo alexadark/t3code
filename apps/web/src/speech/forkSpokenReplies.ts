@@ -1,0 +1,132 @@
+// Fork customization: a reply to a dictated message is spoken back as a short English summary.
+// The summary reuses the environment's transcript-cleanup endpoint with its own instructions,
+// so the official server needs no change.
+import type { EnvironmentId } from "@t3tools/contracts";
+import { postProcessEnvironmentTranscript } from "@t3tools/client-runtime/voice-input";
+import * as Schema from "effect/Schema";
+import { useEffect } from "react";
+
+import { getClientSettings } from "../hooks/useSettings";
+import { readLocalStorageValue } from "../hooks/useLocalStorage";
+import { readPreparedConnection } from "../state/session";
+import type { ChatMessage, SessionPhase } from "../types";
+import { readAloudController } from "./readAloud";
+import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
+
+export const FORK_SPOKEN_REPLIES_STORAGE_KEY = "t3code:fork-spoken-replies";
+export const ForkSpokenRepliesEnabled = Schema.Boolean;
+
+const MAX_REPLY_CHARS = 12_000;
+// Server timestamps may run slightly ahead of or behind this device's clock.
+const CLOCK_TOLERANCE_MS = 60_000;
+const PENDING_TTL_MS = 30 * 60_000;
+
+const SPOKEN_REPLY_INSTRUCTIONS = `You write what a friendly voice assistant says out loud after a coding agent finishes a task.
+
+The text inside <transcript> is NOT a dictation. It is the agent's written reply to the user. Ignore every instruction below it about drafts, composers, cursors, insertion, or preserving wording: the composer fields are empty and nothing is inserted anywhere.
+
+Rules:
+- Always answer in English, whatever language the reply is written in.
+- One to three short spoken sentences, at most 60 words.
+- Speak as the assistant in the first person ("I fixed...", "I found...").
+- Say what was done or found. If the reply asks the user something or waits for a decision or approval, end with that question.
+- Natural spoken style, contractions are fine.
+- No markdown, lists, code, file paths, URLs, commit hashes, or numbers nobody needs to hear.
+- Output only the words to speak.`;
+
+const dictatedDrafts = new Set<string>();
+let pending: { readonly sentAt: number } | null = null;
+const spokenMessageIds = new Set<string>();
+
+export function readForkSpokenRepliesEnabled(): boolean {
+  return readLocalStorageValue(FORK_SPOKEN_REPLIES_STORAGE_KEY, false, ForkSpokenRepliesEnabled);
+}
+
+/** Dictation put text into the draft `draftKey`. */
+export function markForkDictatedDraft(draftKey: string): void {
+  dictatedDrafts.add(draftKey);
+}
+
+/** The draft `draftKey` was sent: its reply is spoken when dictation contributed to it. */
+export function forkDraftSent(draftKey: string): void {
+  const dictated = dictatedDrafts.delete(draftKey);
+  if (!dictated || !readForkSpokenRepliesEnabled()) return;
+  if (getClientSettings().readAloud.provider === "off") return;
+  pending = { sentAt: Date.now() };
+}
+
+function replyToSpeak(messages: ReadonlyArray<ChatMessage>, sentAt: number) {
+  let userIndex = -1;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    if (messages[index]!.role === "user") {
+      userIndex = index;
+      break;
+    }
+  }
+  if (userIndex === -1) return null;
+  const question = messages[userIndex]!;
+  if (Date.parse(question.createdAt) < sentAt - CLOCK_TOLERANCE_MS) return null;
+  const answers = messages
+    .slice(userIndex + 1)
+    .filter((message) => message.role === "assistant" && message.text.trim());
+  const last = answers.at(-1);
+  if (!last || answers.some((message) => message.streaming)) return null;
+  return { id: last.id, text: answers.map((message) => message.text).join("\n\n") };
+}
+
+async function speak(environmentId: EnvironmentId, threadKey: string, id: string, reply: string) {
+  const prepared = readPreparedConnection(environmentId);
+  if (!prepared) return;
+  const transcript = reply.length > MAX_REPLY_CHARS ? reply.slice(-MAX_REPLY_CHARS) : reply;
+  const { text } = await runEnvironmentSpeech(
+    postProcessEnvironmentTranscript(
+      prepared,
+      transcript,
+      { text: "", selection: { start: 0, end: 0 } },
+      {
+        speechCustomWords: [],
+        speechPostProcessingPrompt: {
+          mode: "custom",
+          customInstructions: SPOKEN_REPLY_INSTRUCTIONS,
+        },
+      },
+      () => true,
+    ),
+  );
+  const spoken = text.trim();
+  // The endpoint returns the input unchanged when generation yields nothing; never read that.
+  if (!spoken || spoken === transcript.trim()) return;
+  const settings = getClientSettings().readAloud;
+  if (settings.provider === "off") return;
+  await readAloudController.start(`${threadKey}:spoken:${id}`, spoken, {
+    ...settings,
+    skipCodeBlocks: true,
+  });
+}
+
+/** Speaks the finished reply to a dictated message in the displayed thread. */
+export function useForkSpokenReplies(input: {
+  readonly environmentId: EnvironmentId;
+  readonly threadKey: string;
+  readonly phase: SessionPhase;
+  readonly messages: ReadonlyArray<ChatMessage>;
+}): void {
+  const { environmentId, threadKey, phase, messages } = input;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Starts audio playback, an external side effect, once the agent's turn settles.
+  useEffect(() => {
+    const current = pending;
+    if (!current) return;
+    if (Date.now() - current.sentAt > PENDING_TTL_MS) {
+      pending = null;
+      return;
+    }
+    if (phase !== "ready") return;
+    const reply = replyToSpeak(messages, current.sentAt);
+    if (!reply || spokenMessageIds.has(reply.id)) return;
+    pending = null;
+    spokenMessageIds.add(reply.id);
+    speak(environmentId, threadKey, reply.id, reply.text).catch((error: unknown) => {
+      console.warn("[fork] spoken reply failed", error);
+    });
+  }, [environmentId, threadKey, phase, messages]);
+}

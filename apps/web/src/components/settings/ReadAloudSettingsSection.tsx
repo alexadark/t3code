@@ -51,6 +51,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
+import { ForkSpokenRepliesRow } from "./ForkSpokenRepliesRow";
 import {
   Select,
   SelectItem,
@@ -955,6 +956,7 @@ export function ReadAloudSettingsSection() {
               />
             }
           />
+          <ForkSpokenRepliesRow />
           <SettingsRow
             title={gt({ context: "noun, a sample of the voice" })`Preview`}
             description={

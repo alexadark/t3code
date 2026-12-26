@@ -198,6 +198,7 @@ import {
   useEnvironmentSpeechInput,
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
+import { forkDraftSent, markForkDictatedDraft } from "../../speech/forkSpokenReplies";
 import {
   ComposerDictationLevelPill,
   ComposerSpeechControls,
@@ -2364,6 +2365,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           commitStoredText: (text) => {
             const live = resolveLiveComposerDraftTarget(composerDraftTarget);
             if (live !== null) setComposerDraftPrompt(live, text);
+            markForkDictatedDraft(composerDraftTargetKey);
           },
           // The route, not the draft target: a queued-message edit has a draft id but no route.
           open: openDraftRoute,
@@ -2381,6 +2383,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       };
     },
     commitDraft: (text, selection) => {
+      markForkDictatedDraft(composerDraftTargetKey);
       const snapshot = readComposerSnapshot();
       applyPromptReplacement(0, snapshot.value.length, text, {
         expectedText: snapshot.value,
@@ -3027,6 +3030,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
     setComposerSubmissionError(submission.validationMessage);
     if (!submission.didDispatch) return false;
+    forkDraftSent(composerDraftTargetKey);
     onTypingGuardSend();
     if (shouldBlurMobileComposerOnSubmit()) {
       blurMobileComposerAfterSend();

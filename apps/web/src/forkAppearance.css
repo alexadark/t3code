@@ -25,11 +25,14 @@
   padding-bottom: var(--fork-thread-row-spacing) !important;
 }
 
-/* Fork customization: one tinted card for everything under the composer (limits, machine, branch). */
+/* Fork customization: one tinted card for everything under the composer (limits, machine load, run context). */
 [data-fork-composer-footer]:has(
   [data-composer-usage-limits],
   [data-slot="composer-context-strip"]
 ) {
+  /* Above the shell's blurred glass layer, which otherwise paints over the text. */
+  position: relative;
+  z-index: 1;
   margin-top: 0.5rem;
   padding: 0.125rem 0.25rem 0.375rem;
   border-radius: 0.875rem;
