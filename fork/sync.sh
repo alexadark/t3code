@@ -62,8 +62,8 @@ fi
 say "Frontend -> $PRIMARY:~/$FRONTEND_DIR"
 ssh "$PRIMARY" "mkdir -p '$FRONTEND_DIR'"
 # index.html goes last: the desktop app reloads when it lands.
-rsync -a --delete --exclude index.html apps/web/dist/ "$PRIMARY:$FRONTEND_DIR/"
-rsync -a apps/web/dist/index.html "$PRIMARY:$FRONTEND_DIR/index.html"
+rsync -ac --delete --exclude index.html apps/web/dist/ "$PRIMARY:$FRONTEND_DIR/"
+rsync -ac apps/web/dist/index.html "$PRIMARY:$FRONTEND_DIR/index.html"
 
 say "Push"
 git push --force-with-lease origin "$BRANCH"
