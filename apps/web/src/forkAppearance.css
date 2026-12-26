@@ -27,7 +27,7 @@
 
 /* Fork customization: one tinted card for everything under the composer (limits, machine load, run context). */
 [data-fork-composer-footer]:has(
-  [data-composer-usage-limits],
+  [data-composer-usage-limits]:not(:empty),
   [data-slot="composer-context-strip"]
 ) {
   /* Above the shell's blurred glass layer, which otherwise paints over the text. */
@@ -50,7 +50,7 @@
   -webkit-backdrop-filter: none;
 }
 [data-fork-composer-footer]
-  [data-composer-usage-limits]
+  [data-composer-usage-limits]:not(:empty)
   + div
   [data-slot="composer-context-strip"] {
   margin-top: 0.125rem;
