@@ -50,9 +50,10 @@ export function readForkSpokenRepliesEnabled(): boolean {
 /** Dictation put text into the draft `draftKey`. */
 export function markForkDictatedDraft(draftKey: string): void {
   dictatedDrafts.add(draftKey);
-  // The capture-phase listener runs before the send handler takes the draft out of the set.
-  unlockForkAudioOnGestures(() => dictatedDrafts.size > 0 && readForkSpokenRepliesEnabled());
 }
+
+// Any gesture counts: dictation can commit its text during the send tap itself, after it.
+unlockForkAudioOnGestures(readForkSpokenRepliesEnabled);
 
 /** The draft `draftKey` was sent: its reply is spoken when dictation contributed to it. */
 export function forkDraftSent(draftKey: string): void {
