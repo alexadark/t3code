@@ -1,15 +1,19 @@
 // Fork customization: a reply to a dictated message is spoken back as a short English summary.
 // The summary reuses the environment's transcript-cleanup endpoint with its own instructions,
 // so the official server needs no change.
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { postProcessEnvironmentTranscript } from "@t3tools/client-runtime/voice-input";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { useEffect } from "react";
 
 import { getClientSettings } from "../hooks/useSettings";
 import { readLocalStorageValue } from "../hooks/useLocalStorage";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readPreparedConnection } from "../state/session";
-import type { ChatMessage, SessionPhase } from "../types";
+import { environmentThreadDetails } from "../state/threads";
+import type { SessionPhase } from "../types";
 import { readAloudController } from "./readAloud";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 
@@ -34,6 +38,17 @@ Rules:
 - No markdown, lists, code, file paths, URLs, commit hashes, or numbers nobody needs to hear.
 - Output only the words to speak.`;
 
+const DEBUG_STORAGE_KEY = "t3code:fork-spoken-debug";
+
+// Temporary trace of the trigger's steps, readable from the desktop's localStorage.
+function trace(step: string, detail?: unknown): void {
+  try {
+    const previous = JSON.parse(localStorage.getItem(DEBUG_STORAGE_KEY) ?? "[]") as unknown[];
+    const entry = { at: new Date().toISOString(), step, detail };
+    localStorage.setItem(DEBUG_STORAGE_KEY, JSON.stringify([...previous.slice(-40), entry]));
+  } catch {}
+}
+
 const dictatedDrafts = new Set<string>();
 let pending: { readonly sentAt: number } | null = null;
 const spokenMessageIds = new Set<string>();
@@ -44,38 +59,62 @@ export function readForkSpokenRepliesEnabled(): boolean {
 
 /** Dictation put text into the draft `draftKey`. */
 export function markForkDictatedDraft(draftKey: string): void {
+  trace("dictated", draftKey);
   dictatedDrafts.add(draftKey);
 }
 
 /** The draft `draftKey` was sent: its reply is spoken when dictation contributed to it. */
 export function forkDraftSent(draftKey: string): void {
   const dictated = dictatedDrafts.delete(draftKey);
+  trace("sent", {
+    draftKey,
+    dictated,
+    enabled: readForkSpokenRepliesEnabled(),
+    provider: getClientSettings().readAloud.provider,
+  });
   if (!dictated || !readForkSpokenRepliesEnabled()) return;
   if (getClientSettings().readAloud.provider === "off") return;
   pending = { sentAt: Date.now() };
 }
 
-function replyToSpeak(messages: ReadonlyArray<ChatMessage>, sentAt: number) {
+// ChatView's message list keeps only user messages, and its turn items omit streamed text,
+// so the finished reply's text is read from the thread's text atom.
+function replyToSpeak(
+  ref: ScopedThreadRef,
+  items: ReadonlyArray<ThreadStructureVisibleTurnItem>,
+  sentAt: number,
+) {
   let userIndex = -1;
-  for (let index = messages.length - 1; index >= 0; index--) {
-    if (messages[index]!.role === "user") {
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (items[index]!.item.type === "user_message") {
       userIndex = index;
       break;
     }
   }
   if (userIndex === -1) return null;
-  const question = messages[userIndex]!;
-  if (Date.parse(question.createdAt) < sentAt - CLOCK_TOLERANCE_MS) return null;
-  const answers = messages
+  const question = items[userIndex]!.item;
+  if (question.type !== "user_message") return null;
+  const askedAt = DateTime.toEpochMillis(question.startedAt ?? question.updatedAt);
+  if (askedAt < sentAt - CLOCK_TOLERANCE_MS) return null;
+  const answers = items
     .slice(userIndex + 1)
-    .filter((message) => message.role === "assistant" && message.text.trim());
+    .flatMap(({ item }) => (item.type === "assistant_message" ? [item] : []));
   const last = answers.at(-1);
-  if (!last || answers.some((message) => message.streaming)) return null;
-  return { id: last.id, text: answers.map((message) => message.text).join("\n\n") };
+  if (!last || answers.some((answer) => answer.streaming)) return null;
+  const text = answers
+    .map(
+      (answer) =>
+        appAtomRegistry.get(environmentThreadDetails.assistantMessageTextAtom(ref, answer.id)) ??
+        "",
+    )
+    .filter((part) => part.trim())
+    .join("\n\n");
+  return text ? { id: last.messageId, text } : null;
 }
 
 async function speak(environmentId: EnvironmentId, threadKey: string, id: string, reply: string) {
   const prepared = readPreparedConnection(environmentId);
+  trace("speak", { environmentId, prepared: prepared !== null, chars: reply.length });
   if (!prepared) return;
   const transcript = reply.length > MAX_REPLY_CHARS ? reply.slice(-MAX_REPLY_CHARS) : reply;
   const { text } = await runEnvironmentSpeech(
@@ -94,6 +133,7 @@ async function speak(environmentId: EnvironmentId, threadKey: string, id: string
     ),
   );
   const spoken = text.trim();
+  trace("summary", spoken.slice(0, 200));
   // The endpoint returns the input unchanged when generation yields nothing; never read that.
   if (!spoken || spoken === transcript.trim()) return;
   const settings = getClientSettings().readAloud;
@@ -109,9 +149,10 @@ export function useForkSpokenReplies(input: {
   readonly environmentId: EnvironmentId;
   readonly threadKey: string;
   readonly phase: SessionPhase;
-  readonly messages: ReadonlyArray<ChatMessage>;
+  readonly threadRef: ScopedThreadRef | null;
+  readonly items: ReadonlyArray<ThreadStructureVisibleTurnItem>;
 }): void {
-  const { environmentId, threadKey, phase, messages } = input;
+  const { environmentId, threadKey, phase, threadRef, items } = input;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Starts audio playback, an external side effect, once the agent's turn settles.
   useEffect(() => {
     const current = pending;
@@ -120,13 +161,16 @@ export function useForkSpokenReplies(input: {
       pending = null;
       return;
     }
+    const reply =
+      phase === "ready" && threadRef ? replyToSpeak(threadRef, items, current.sentAt) : null;
+    trace("check", { phase, items: items.length, reply: reply?.id ?? null });
     if (phase !== "ready") return;
-    const reply = replyToSpeak(messages, current.sentAt);
     if (!reply || spokenMessageIds.has(reply.id)) return;
     pending = null;
     spokenMessageIds.add(reply.id);
     speak(environmentId, threadKey, reply.id, reply.text).catch((error: unknown) => {
+      trace("error", String(error));
       console.warn("[fork] spoken reply failed", error);
     });
-  }, [environmentId, threadKey, phase, messages]);
+  }, [environmentId, threadKey, phase, threadRef, items]);
 }

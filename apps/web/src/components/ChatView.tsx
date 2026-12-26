@@ -2011,7 +2011,8 @@ export default function ChatView(props: ChatViewProps) {
     environmentId,
     threadKey: routeThreadKey,
     phase,
-    messages: timelineMessages,
+    threadRef: routeThreadDetailRef,
+    items: serverVisibleTurnItems,
   });
   const displayedThreadRef = parseScopedThreadKey(displayedTimelineKey);
   const {
