@@ -264,6 +264,7 @@ import {
 import {
   outlineGroupId,
   outlineSection,
+  type SidebarGroupOutline,
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
@@ -1193,6 +1194,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragSensorRef = useRef<SidebarPointerSensor | null>(null);
   const contextDragKeyRef = useRef<string | null>(null);
   const folderMoveRowRef = useRef<HTMLElement | null>(null);
+  const groupOutlinesRef = useRef<ReadonlyMap<string, SidebarGroupOutline>>(new Map());
+  const setThreadGroupsRef = useRef<ReturnType<typeof useSetThreadGroups> | null>(null);
+  const listsFoldersRef = useRef(false);
   const dragScrollRef = useRef<{
     readonly viewport: Element;
     readonly top: number;
@@ -2146,6 +2150,32 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const project = members.find((member) => !member.archivedAt && !member.isScratch);
     return project ? { row, thread, projectId: project.id } : null;
   };
+  // In project folders, the group whose heading or rows a dragged thread is over. Dropping joins it.
+  const resolveGroupMove = (point: { x: number; y: number }) => {
+    const key = contextDragKeyRef.current;
+    if (!listsFoldersRef.current || key === null || groupDragThreads(key).length > 0) return null;
+    const target = document
+      .elementFromPoint(point.x, point.y)
+      ?.closest<HTMLElement>('[data-sidebar-row^="group:"], [data-sidebar-parent^="group:"]');
+    const outlineId =
+      target?.dataset.sidebarRow?.startsWith("group:") === true
+        ? target.dataset.sidebarRow
+        : target?.dataset.sidebarParent;
+    const outline = outlineId ? groupOutlinesRef.current.get(outlineId) : undefined;
+    const row = outline
+      ? document.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(outline.id)}"]`)
+      : null;
+    if (!outline || !row) return null;
+    const threads = contextDragThreads().flatMap((ref) => {
+      const thread = threadByKeyRef.current.get(scopedThreadKey(ref));
+      return thread &&
+        thread.group?.id !== outline.group.id &&
+        readEnvironmentThreadGroupsEnabled(thread.environmentId)
+        ? [thread]
+        : [];
+    });
+    return threads.length > 0 ? { row, group: outline.group, threads } : null;
+  };
   const showFolderMoveTarget = (row: HTMLElement | null) => {
     if (folderMoveRowRef.current === row) return;
     folderMoveRowRef.current?.removeAttribute("data-thread-move-over");
@@ -2178,19 +2208,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (!contextDrag && scroll?.outside) flushSync(updateDragState);
     else updateDragState();
     const folderMove = contextDrag ? null : resolveFolderMove(point);
-    showFolderMoveTarget(folderMove?.row ?? null);
+    const groupMove = contextDrag || folderMove ? null : resolveGroupMove(point);
+    showFolderMoveTarget(folderMove?.row ?? groupMove?.row ?? null);
     if (!contextDrag) {
       if (scroll?.outside) {
         scroll.outside = false;
         scroll.viewport.scrollTop = scroll.top + scroll.labelHeight;
       }
-      if (folderMove === null) {
+      if (folderMove === null && groupMove === null) {
         endThreadContextDrag();
         return false;
       }
       moveThreadContextDragGhost(point, {
-        title: folderMove.thread.title.trim() || gt`Thread`,
-        count: 1,
+        title: groupMove ? groupMove.group.name : folderMove?.thread.title.trim() || gt`Thread`,
+        count: groupMove?.threads.length ?? 1,
       });
       return true;
     }
@@ -2216,6 +2247,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       );
       return true;
     }
+    const groupMove = resolveGroupMove(point);
+    if (groupMove) {
+      const { group, threads } = groupMove;
+      void setThreadGroupsRef.current?.(threads.map((thread) => ({ thread, group })));
+      return true;
+    }
     if (!pointerOutsideThreadList(point)) return false;
     restoreDragScroll();
     dropThreadContext(point, contextDragThreads());
@@ -2235,6 +2272,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
     projectGroupsRef.current = projectGroups;
+    groupOutlinesRef.current = groupOutlines;
+    setThreadGroupsRef.current = setThreadGroups;
+    listsFoldersRef.current = projectFolders !== null;
     orderedThreadKeysRef.current = orderedThreadKeys;
     threadByKeyRef.current = threadByKey;
     settledThreadKeysRef.current = settledThreadKeys;
@@ -4302,6 +4342,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     };
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
+                        // Folders draw their groups' headings in their own place below.
+                        if (projectFolders !== null && item.section === "active") continue;
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
                         items.push(
