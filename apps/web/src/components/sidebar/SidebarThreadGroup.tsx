@@ -142,6 +142,7 @@ function collapseKey(section: SidebarSection, groupId: string) {
 // One outline for each group in each section. `toggled` holds collapse keys.
 function sidebarOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
+  folders: ReadonlyArray<readonly Thread[]>,
   toggled: ReadonlySet<string>,
   activeKey: string | null,
   settledThreads: readonly Thread[],
@@ -155,10 +156,20 @@ function sidebarOutlines(
     if (thread.group?.icon && !groupIcons.has(thread.group.id))
       groupIcons.set(thread.group.id, thread.group.icon);
   }
-  for (const [section, threads] of sections) {
+  // Boring mode lists Active by project folder, and a group heads its members in each folder.
+  const lists = [
+    ...sections,
+    ...folders.map((threads) => ["active", threads] as const),
+  ] satisfies ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>;
+  const ids = new Set<string>();
+  for (const [section, threads] of lists) {
     for (const [groupId, members] of threadGroups(threads)) {
       const keys = members.map((t) => scopedThreadKey(scopeThreadRef(t.environmentId, t.id)));
-      const id = `group:${section}:${groupId}`;
+      let id = `group:${section}:${groupId}`;
+      // A group with threads in two folders gets a heading in each. Folders never drag headings,
+      // so the suffix never reaches outlineGroupId.
+      for (let copy = 2; ids.has(id); copy += 1) id = `group:${section}:${groupId}#${copy}`;
+      ids.add(id);
       const group = members[0]!.group!;
       const icon = groupIcons.get(groupId);
       const outline = {
@@ -193,6 +204,8 @@ const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
  */
 export function useSidebarOutlines(input: {
   readonly sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>;
+  /** Boring mode's project folders, each listing its Active threads. */
+  readonly folders: ReadonlyArray<readonly Thread[]>;
   readonly routeKey: string | null;
   /** Every thread key the sections list, in order. */
   readonly threadKeys: readonly string[];
@@ -218,6 +231,7 @@ export function useSidebarOutlines(input: {
   };
   const outlines = sidebarOutlines(
     input.sections,
+    input.folders,
     new Set(stored),
     routeKey,
     input.settledThreads,
@@ -261,6 +275,8 @@ export function SidebarThreadGroup(props: {
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
   tint: ProjectIconColor | undefined;
+  /** The tree row of the project folder this heading sits in. */
+  folderRow?: string | undefined;
 }) {
   const gt = useGT();
   const { group, active, collapsed, members, id, section } = props.outline;
@@ -385,7 +401,8 @@ export function SidebarThreadGroup(props: {
         type="button"
         data-sidebar-row={id}
         data-sidebar-parent={
-          section === "active" || section === "pinned" ? undefined : `shelf:${section}`
+          props.folderRow ??
+          (section === "active" || section === "pinned" ? undefined : `shelf:${section}`)
         }
         aria-expanded={!collapsed}
         onClick={props.onToggle}
