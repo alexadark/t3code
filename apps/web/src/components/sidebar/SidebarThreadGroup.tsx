@@ -9,6 +9,7 @@ import {
   hasQueuedTurnStart,
   QUEUED_TURN_START_GRACE_MS,
 } from "@t3tools/client-runtime/state/thread-settled";
+import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
@@ -85,6 +86,7 @@ interface Outline {
   readonly section: SidebarSection;
   readonly active: boolean;
   readonly collapsed: boolean;
+  readonly collapseKey: string;
   readonly sharedWakeAt: string | null;
 }
 
@@ -133,12 +135,14 @@ export const outlineSection = (rowId: string) => /^group:([a-z]+):/.exec(rowId)?
 // Snoozed and Settled hold threads set aside, so their groups start collapsed.
 const startsCollapsed = (section: SidebarSection) => section === "snoozed" || section === "settled";
 
-// A saved key is a group toggled away from how its section starts. Pinned and Active cannot
-// list the same group together, so sharing the bare group id preserves the state across
-// pin/unpin and keeps existing saved entries working. Parked shelves keep section-scoped keys
-// so toggling there never collapses or expands the same group above the viewport.
-function collapseKey(section: SidebarSection, groupId: string) {
-  return startsCollapsed(section) ? `${section}:${groupId}` : groupId;
+// A saved key is a group toggled away from how it starts. Outside parked shelves a group starts
+// open only while it holds the open or a working thread, and the key records that state, so a
+// group opened while quiet never hides work. Parked shelves scope keys by section so toggling
+// there never changes the same group above the viewport.
+function collapseKey(section: SidebarSection, groupId: string, busy: boolean) {
+  return startsCollapsed(section)
+    ? `${section}:${groupId}`
+    : `${busy ? "busy" : "idle"}:${groupId}`;
 }
 
 // One outline for each group in each section. `toggled` holds collapse keys.
@@ -174,6 +178,9 @@ function sidebarOutlines(
       ids.add(id);
       const group = members[0]!.group!;
       const icon = groupIcons.get(groupId);
+      const active = activeKey !== null && keys.includes(activeKey);
+      const busy = active || members.some(isThreadWorking);
+      const key = collapseKey(section, groupId, busy);
       const outline = {
         id,
         group: icon ? { ...group, icon } : group,
@@ -181,8 +188,9 @@ function sidebarOutlines(
         members,
         partial:
           section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
-        active: activeKey !== null && keys.includes(activeKey),
-        collapsed: toggled.has(collapseKey(section, groupId)) !== startsCollapsed(section),
+        active,
+        collapseKey: key,
+        collapsed: toggled.has(key) !== (startsCollapsed(section) || !busy),
         sharedWakeAt:
           section === "snoozed" && members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
             ? (members[0]!.snoozedUntil ?? null)
@@ -222,8 +230,7 @@ export function useSidebarOutlines(input: {
     NO_COLLAPSED_GROUPS,
     CollapsedGroupIds,
   );
-  const toggleGroup = (section: SidebarSection, groupId: string) => {
-    const key = collapseKey(section, groupId);
+  const toggleGroup = (key: string) => {
     // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
     setStored((ids) =>
       ids.includes(key)

@@ -129,7 +129,7 @@ import {
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
-import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
+import { useUiStateStore } from "../uiStateStore";
 import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
@@ -410,6 +410,26 @@ const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
 const REVEAL_ROW_CLASS_NAME =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
+// A folder with the open thread or a working thread starts open; any other starts closed.
+// A toggle saves under the state it was made in and returns with that state, so a folder opened
+// while quiet never hides work and a quiet folder never stays open because work once ran there.
+// Older saved folder state is not read.
+function folderExpansionKeys(group: SidebarProjectSnapshot, busy: boolean) {
+  return sidebarFolderExpansionKeys(group).map((key) => `${busy ? "busy" : "idle"}:${key}`);
+}
+
+function resolveFolderExpanded(
+  projectExpandedById: Readonly<Record<string, boolean>>,
+  group: SidebarProjectSnapshot,
+  busy: boolean,
+) {
+  for (const key of folderExpansionKeys(group, busy)) {
+    const expanded = projectExpandedById[key];
+    if (expanded !== undefined) return expanded;
+  }
+  return busy;
+}
+
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
@@ -642,13 +662,17 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
+  const busyFolderKeys = new Set<string>();
   const projectFolders =
     folderGroups === null
       ? null
       : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
+          const busy = folder.threads.some(
+            (thread) => threadShellKey(thread) === routeRowThreadKey || isThreadWorking(thread),
+          );
+          if (busy) busyFolderKeys.add(folder.group.projectKey);
           const collapsed =
-            !workingOnly &&
-            !resolveProjectExpanded(projectExpandedById, sidebarFolderExpansionKeys(folder.group));
+            !workingOnly && !resolveFolderExpanded(projectExpandedById, folder.group, busy);
           const showAll =
             workingOnly || (!collapsed && showAllFolderKeys.has(folder.group.projectKey));
           const all = adjacentGroupMembers(folder.threads);
@@ -727,8 +751,11 @@ function useSidebarThreads(input: {
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
-      const keys = sidebarFolderExpansionKeys(group);
-      setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
+      const busy = busyFolderKeys.has(group.projectKey);
+      setProjectExpanded(
+        folderExpansionKeys(group, busy),
+        !resolveFolderExpanded(projectExpandedById, group, busy),
+      );
     },
     toggleProjectFolderShowAll: (projectKey: string) =>
       setShowAllFolderKeys((current) => {
@@ -4386,7 +4413,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             for (const member of outline.members)
                               attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));
                           }}
-                          onToggle={() => toggleGroup(outline.section, outline.group.id)}
+                          onToggle={() => toggleGroup(outline.collapseKey)}
                           onSettle={() => {
                             if (!checkThreadOperations(outline.members, true, messages)) return;
                             if (outline.section === "settled") {

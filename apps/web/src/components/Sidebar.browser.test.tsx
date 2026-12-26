@@ -1482,7 +1482,9 @@ describe("sidebar thread group collapse", () => {
         [proj.environmentId, { environment: { environmentId: proj.environmentId } } as never],
       ]),
     );
-    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    // The open thread keeps its Active group open; a quiet group would start closed.
+    const routeThreadRef = scopeThreadRef(proj.environmentId, ThreadId.make("active-1"));
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
@@ -1490,7 +1492,7 @@ describe("sidebar thread group collapse", () => {
       defaultProjectFallbackReady: true,
       handleNewThread: vi.fn().mockResolvedValue(null),
       routeDraftId: null,
-      routeThreadRef: null,
+      routeThreadRef,
     });
 
     await using screen = await render(
