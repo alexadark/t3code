@@ -67,6 +67,7 @@ import {
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
+  LayoutDashboardIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -2116,6 +2117,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:agents",
+    searchTerms: ["agents", "dashboard", "working", "running", "finished", "waiting", "status"],
+    title: gt`Open agents dashboard`,
+    icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/agents" });
+    },
+  });
 
   actionItems.push({
     kind: "action",

@@ -1,0 +1,187 @@
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { useNavigate } from "@tanstack/react-router";
+import { T, useGT, useMessages } from "gt-react";
+import { CornerDownRightIcon } from "lucide-react";
+
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { cn } from "../../lib/utils";
+import { useEnvironmentIdentities } from "../../state/environments";
+import { useProjects, useQuietThreadShells } from "../../state/entities";
+import { buildThreadRouteParams } from "../../threadRoutes";
+import { useUiStateStore } from "../../uiStateStore";
+import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
+import {
+  resolveThreadLastVisitedAt,
+  resolveThreadStatusPill,
+  resolveWorkingStartedAt,
+} from "../Sidebar.logic";
+import { RelativeTimeLabel } from "../sidebar/SidebarThreadRow";
+import { ScrollArea } from "../ui/scroll-area";
+import {
+  AGENT_COLUMNS,
+  groupAgents,
+  type AgentColumn,
+  type AgentEntry,
+} from "./agentsDashboard.logic";
+
+const COLUMN_DOT_CLASS: Record<AgentColumn, string> = {
+  needsYou: "bg-indigo-500 dark:bg-indigo-300/90",
+  working: "bg-sky-500 dark:bg-sky-300/80",
+  done: "bg-emerald-500 dark:bg-emerald-300/90",
+  failed: "bg-red-500 dark:bg-red-300/90",
+};
+
+export function AgentsDashboardPage() {
+  const gt = useGT();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const threads = useQuietThreadShells();
+  const projects = useProjects();
+  const environments = useEnvironmentIdentities();
+  const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const nowMinute = useNowMinute();
+
+  const columns = groupAgents(
+    threads,
+    (thread) =>
+      resolveThreadLastVisitedAt(
+        thread.lastVisitedAt,
+        localVisits[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
+      ),
+    Date.parse(`${nowMinute}:00.000Z`),
+  );
+  const projectTitleByKey = new Map(
+    projects.map((project) => [`${project.environmentId}:${project.id}`, project.title] as const),
+  );
+  const environmentLabelById = new Map(
+    environments.map((environment) => [environment.environmentId, environment.label] as const),
+  );
+  const titleByThreadKey = new Map(
+    threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread.title] as const),
+  );
+  const columnLabel: Record<AgentColumn, string> = {
+    needsYou: gt({ context: "agents dashboard column: agents waiting for the user" })`Needs you`,
+    working: gt({ context: "agents dashboard column" })`Working`,
+    done: gt({ context: "agents dashboard column: agents that finished" })`Finished`,
+    failed: gt({ context: "agents dashboard column" })`Failed`,
+  };
+  const fallbackStatus: Record<AgentColumn, string> = {
+    needsYou: columnLabel.needsYou,
+    working: columnLabel.working,
+    done: gt({ context: "agent status: finished and already seen" })`Done`,
+    failed: columnLabel.failed,
+  };
+
+  const renderEntry = (column: AgentColumn, entry: AgentEntry) => {
+    const { thread } = entry;
+    const pill = resolveThreadStatusPill({
+      thread: { ...thread, lastVisitedAt: entry.lastVisitedAt },
+    });
+    const parentTitle =
+      thread.lineage.parentThreadId === null
+        ? undefined
+        : titleByThreadKey.get(`${thread.environmentId}:${thread.lineage.parentThreadId}`);
+    const place = [
+      projectTitleByKey.get(`${thread.environmentId}:${thread.projectId}`),
+      environments.length > 1 ? environmentLabelById.get(thread.environmentId) : undefined,
+    ].filter((part) => part !== undefined && part !== "");
+    return (
+      <li key={`${thread.environmentId}:${thread.id}`}>
+        <button
+          type="button"
+          onClick={() =>
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+              // The dashboard is a stop on the way to the thread, not a page to go back to.
+              replace: true,
+            })
+          }
+          className="flex w-full cursor-pointer flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-left transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <span className="flex items-start gap-2">
+            <span
+              className={cn(
+                "line-clamp-2 min-w-0 flex-1 text-sm",
+                column === "done" && !entry.unseen
+                  ? "text-muted-foreground"
+                  : "font-medium text-foreground",
+              )}
+            >
+              {thread.title}
+            </span>
+            <span className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
+              <RelativeTimeLabel
+                timestamp={
+                  column === "working"
+                    ? (resolveWorkingStartedAt(thread) ?? entry.sortAt)
+                    : entry.sortAt
+                }
+              />
+            </span>
+          </span>
+          {parentTitle ? (
+            <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+              <CornerDownRightIcon aria-hidden className="size-3 shrink-0" />
+              <span className="truncate">{parentTitle}</span>
+            </span>
+          ) : null}
+          <span className="flex min-w-0 items-center gap-1.5 text-xs">
+            <span
+              aria-hidden
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                pill?.dotClass ?? "bg-muted-foreground/50",
+                pill?.pulse && "motion-safe:animate-status-pulse",
+              )}
+            />
+            <span className={cn("shrink-0", pill?.colorClass ?? "text-muted-foreground")}>
+              {pill ? m(pill.label) : fallbackStatus[column]}
+            </span>
+            {place.length > 0 ? (
+              <span className="truncate text-muted-foreground">· {place.join(" · ")}</span>
+            ) : null}
+          </span>
+        </button>
+      </li>
+    );
+  };
+
+  return (
+    <AppRouteModal label={gt`Agents`}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
+          <h1 className="min-w-0 flex-1 truncate text-sm font-medium">
+            <T>Agents</T>
+          </h1>
+          <AppRouteModalClose />
+        </header>
+        <ScrollArea className="min-h-0 flex-1" observeContent>
+          <div className="grid gap-x-4 gap-y-6 p-5 sm:grid-cols-2 xl:grid-cols-4">
+            {AGENT_COLUMNS.map((column) => (
+              <section key={column} className="flex min-w-0 flex-col gap-2">
+                <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <span
+                    aria-hidden
+                    className={cn("size-2 rounded-full", COLUMN_DOT_CLASS[column])}
+                  />
+                  <span className="text-foreground">{columnLabel[column]}</span>
+                  <span className="tabular-nums">{columns[column].length}</span>
+                </h2>
+                {columns[column].length === 0 ? (
+                  <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground/70">
+                    <T>No agents</T>
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-1.5">
+                    {columns[column].map((entry) => renderEntry(column, entry))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
+        </ScrollArea>
+      </div>
+    </AppRouteModal>
+  );
+}

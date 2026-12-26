@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { ActivityIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -17,6 +17,9 @@ import { textDirection } from "~/textDirection";
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
+  workingOnly: boolean;
+  workingCount: number;
+  onToggleWorkingOnly: () => void;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -36,6 +39,9 @@ export interface SidebarThreadHeaderProps {
 export function SidebarThreadHeader({
   hasProjects,
   projectScope,
+  workingOnly,
+  workingCount,
+  onToggleWorkingOnly,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -104,6 +110,24 @@ export function SidebarThreadHeader({
       </div>
       <div className="flex shrink-0 items-center">
         {hasProjects ? projectScope : null}
+        {hasProjects ? (
+          <SidebarHeaderIconButton
+            label={workingOnly ? gt`Show all threads` : gt`Show only working threads`}
+            aria-pressed={workingOnly}
+            isActive={workingOnly}
+            onClick={onToggleWorkingOnly}
+          >
+            <ActivityIcon />
+            {workingCount > 0 ? (
+              <span
+                aria-hidden
+                className="absolute right-0 top-0 flex h-3 min-w-3 items-center justify-center rounded-full bg-info px-0.5 text-4xs font-semibold leading-none text-info-foreground tabular-nums"
+              >
+                {workingCount > 99 ? "99+" : workingCount}
+              </span>
+            ) : null}
+          </SidebarHeaderIconButton>
+        ) : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}
           tooltip={
@@ -140,6 +164,7 @@ export function SidebarHeaderIconButton({
   label: string;
   tooltip?: ReactNode;
   className?: string | undefined;
+  isActive?: boolean;
   children?: ReactNode;
 } & Omit<
   ComponentProps<typeof SidebarMenuButton>,

@@ -413,6 +413,7 @@ const REVEAL_ROW_CLASS_NAME =
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+const WORKING_ONLY_KEY = "t3code:sidebar:working-only";
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -536,6 +537,8 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
+  // The working-only filter lists every match in place: no shelf, no closed folder, no preview cut.
+  readonly workingOnly: boolean;
 }) {
   const {
     projectScopeKey,
@@ -549,11 +552,12 @@ function useSidebarThreads(input: {
     departingThreadKey,
     folderGroups,
     keepEmptyFolders: keepEmpty,
+    workingOnly,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
   const workingShelfEnabled =
-    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
+    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null && !workingOnly;
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -642,11 +646,11 @@ function useSidebarThreads(input: {
     folderGroups === null
       ? null
       : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
-          const collapsed = !resolveProjectExpanded(
-            projectExpandedById,
-            sidebarFolderExpansionKeys(folder.group),
-          );
-          const showAll = !collapsed && showAllFolderKeys.has(folder.group.projectKey);
+          const collapsed =
+            !workingOnly &&
+            !resolveProjectExpanded(projectExpandedById, sidebarFolderExpansionKeys(folder.group));
+          const showAll =
+            workingOnly || (!collapsed && showAllFolderKeys.has(folder.group.projectKey));
           const all = adjacentGroupMembers(folder.threads);
           // A closed folder previews nothing; either way the open thread stays listed. The preview
           // never cuts a thread group in two.
@@ -669,7 +673,7 @@ function useSidebarThreads(input: {
               ? all
               : [...all.slice(0, previewCount), ...routeThreadOnly(tail, routeRowThreadKey)],
             hiddenThreads: listsAll ? EMPTY_THREADS : hidden,
-            canShowLess: showAll && hidden.length > 0,
+            canShowLess: !workingOnly && showAll && hidden.length > 0,
           };
         });
   const orderedThreads = [
@@ -1250,7 +1254,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
-  const listedThreads =
+  const launchingThreads =
     promotingDraftThreadKeys.length === 0
       ? threads
       : threads.map((thread) =>
@@ -1258,6 +1262,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
+  const [workingOnly, setWorkingOnly] = useLocalStorage(WORKING_ONLY_KEY, false, Schema.Boolean);
+  // A working sub-thread has no row of its own, so it keeps its listed ancestor's row.
+  const workingRowKeys = new Set(
+    launchingThreads
+      .filter((thread) => thread.archivedAt === null && isThreadWorking(thread))
+      .map((thread) =>
+        scopedThreadKey(
+          resolveListedAncestorThreadRef(
+            scopeThreadRef(thread.environmentId, thread.id),
+            launchingThreads,
+          ),
+        ),
+      ),
+  );
+  // Search reads every thread, so the filter steps aside while it is open.
+  const workingOnlyActive = workingOnly && !isSearchingThreads;
+  const listedThreads = workingOnlyActive
+    ? launchingThreads.filter((thread) => workingRowKeys.has(threadShellKey(thread)))
+    : launchingThreads;
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1516,7 +1539,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : scopedProjectGroups
       : null,
     keepEmptyFolders: (group) =>
-      scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+      !workingOnlyActive && (scopedProjectGroups.length > 0 || (group.pinned && !group.archived)),
+    workingOnly: workingOnlyActive,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -1649,7 +1673,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const settledThreadKeysRef = useRef(settledThreadKeys);
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
 
-  const { draftIds, routeDraftComposer } = useSidebarDrafts(
+  const { draftIds: scopedDraftIds, routeDraftComposer } = useSidebarDrafts(
     scopedProjectKeys,
     routeDraftIdForRows,
     draftTerminalLabels,
@@ -1657,6 +1681,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
+  // A draft has not started, so the working-only filter leaves it out.
+  const draftIds = workingOnlyActive ? EMPTY_DRAFT_IDS : scopedDraftIds;
   const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
   const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
@@ -2553,8 +2579,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
+  const nothingWorking =
+    workingOnlyActive &&
+    showThreadList &&
+    pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
+      0;
   const canShowEmptyState =
     showThreadList &&
+    !workingOnlyActive &&
     draftIds.length === 0 &&
     !hasProjectFolders &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
@@ -2600,7 +2632,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             section,
             group,
             // A collapsed group keeps the open thread's row, so the user can see where they are.
-            ...(outline.collapsed && key !== routeRowThreadKey ? { hidden: true } : {}),
+            ...(outline.collapsed && key !== routeRowThreadKey && !workingOnlyActive
+              ? { hidden: true }
+              : {}),
           },
         ];
       });
@@ -2611,7 +2645,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         activeThreads.length +
         workingThreads.length +
         snoozedThreads.length +
-        settledCount ===
+        (workingOnlyActive ? 0 : settledCount) ===
         0
     ) {
       return [];
@@ -2631,6 +2665,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
     }
+    // Settled threads never work; the shelf would only show its unloaded count.
+    if (workingOnlyActive) return items;
     items.push({ kind: "marker", marker: "settled-header" });
     const settledRows = rowsOf(renderedSettledThreads, "settled");
     items.push({ kind: "marker", marker: "settled-placeholder" });
@@ -3883,6 +3919,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   onOpenAddProject={openAddProjectCommandPalette}
                 />
               }
+              workingOnly={workingOnly}
+              workingCount={workingRowKeys.size}
+              onToggleWorkingOnly={() => {
+                setWorkingOnly((value) => !value);
+                scrollSidebarToTop(sidebarContentRef.current);
+              }}
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
@@ -4063,6 +4105,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             )
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
+          {nothingWorking ? (
+            <p className="px-2 py-6 text-center text-xs text-muted-foreground/60">
+              <T>No threads are working</T>
+            </p>
+          ) : null}
           {showEmptyState ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
@@ -4440,7 +4487,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               items.push(renderGroupHeading(outline, false, folder.group));
                             }
                             // A collapsed group keeps the open thread's row.
-                            if (outline?.collapsed && threadKey !== routeRowThreadKey) continue;
+                            if (
+                              outline?.collapsed &&
+                              threadKey !== routeRowThreadKey &&
+                              !workingOnlyActive
+                            )
+                              continue;
                             items.push(renderThreadRow(thread, "active", folderRow));
                           }
                           if (showMore || folder.canShowLess) {
@@ -4590,7 +4642,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     }
                     return items;
                   })()}
-                  {settledShelfExpanded && hiddenSettledCount > 0 ? (
+                  {settledShelfExpanded && hiddenSettledCount > 0 && !workingOnlyActive ? (
                     <li className="list-none">
                       <button
                         type="button"
