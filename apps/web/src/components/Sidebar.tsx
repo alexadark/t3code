@@ -1990,6 +1990,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
     })();
   };
+  // A settled thread is already triaged, so its row delete skips the confirmation dialog.
+  const attemptDeleteSettled = (threadRef: ScopedThreadRef) => {
+    void (async () => {
+      const result = await deleteThread(threadRef);
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Failed to delete thread`,
+            description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+          }),
+        );
+      }
+    })();
+  };
   const attemptUnsnooze = (threadRef: ScopedThreadRef) => {
     void (async () => {
       const result = await unsnoozeThread(threadRef);
@@ -4167,6 +4183,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onSettle={attemptSettleStable}
                           onActionSweepStart={startActionSweep}
                           onUnsettle={attemptUnsettle}
+                          onDeleteSettled={attemptDeleteSettled}
                           onSnooze={attemptSnooze}
                           onUnsnooze={attemptUnsnooze}
                           onUnpin={attemptUnpin}
