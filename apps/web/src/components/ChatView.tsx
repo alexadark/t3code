@@ -355,6 +355,7 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { ComposerUsageLimitsLine } from "./chat/ComposerUsageLimitsLine";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -4644,6 +4645,13 @@ export default function ChatView(props: ChatViewProps) {
                             )}
                           </div>
                         </ComposerSurface.Host>
+                        <ComposerUsageLimitsLine
+                          environmentId={activeThread.environmentId}
+                          providerInstanceId={activeProviderInstanceId}
+                          model={activeUsageModel}
+                          sources={serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES}
+                          cwd={gitCwd}
+                        />
                         <div className="min-h-0">
                           <div
                             data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}

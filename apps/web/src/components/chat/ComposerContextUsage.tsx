@@ -16,10 +16,16 @@ export function ComposerModelLabelWithContext({
 }) {
   const locale = useFormattingLocale();
   if (usage === null) return children;
-  const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
+  const windowTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
+  // When auto-compact is set, the useful limit is where compaction fires, not the full window.
+  const threshold = usage.autoCompactThreshold;
+  const maxTokens =
+    threshold != null && threshold > 0 && (windowTokens === null || threshold < windowTokens)
+      ? threshold
+      : windowTokens;
   const used =
-    maxTokens !== null && usage.usedPercentage !== null
-      ? Math.round(Math.max(0, Math.min(100, usage.usedPercentage)))
+    maxTokens !== null
+      ? Math.round(Math.max(0, Math.min(100, (usage.usedTokens / maxTokens) * 100)))
       : null;
   const tokens = formatContextWindowTokens(usage.usedTokens, locale);
   const text =

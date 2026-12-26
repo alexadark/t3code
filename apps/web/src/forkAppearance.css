@@ -1,0 +1,26 @@
+/* Fork customization: chat text follows the prompt size, not the interface size.
+   Headings keep their upstream ratios to body text (1.25rem / 0.875rem and so on). */
+.chat-markdown.chat-markdown h1 {
+  font-size: calc(var(--font-size-prompt, var(--text-sm)) * 1.43);
+}
+.chat-markdown.chat-markdown h2 {
+  font-size: calc(var(--font-size-prompt, var(--text-sm)) * 1.29);
+}
+.chat-markdown.chat-markdown h3 {
+  font-size: calc(var(--font-size-prompt, var(--text-sm)) * 1.14);
+}
+.chat-markdown.chat-markdown :is(h4, h5, h6) {
+  font-size: var(--font-size-prompt, var(--text-sm));
+}
+
+/* Fork customization: adjustable spacing between sidebar threads. */
+:root[data-fork-thread-row-spacing] [data-thread-item] {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+:root[data-fork-thread-row-spacing] [data-thread-item] [data-sidebar-row] {
+  height: auto !important;
+  min-height: 0 !important;
+  padding-top: var(--fork-thread-row-spacing) !important;
+  padding-bottom: var(--fork-thread-row-spacing) !important;
+}
