@@ -1,6 +1,6 @@
 #!/bin/sh
-# Bring this fork, its web build, and the Mac mini server in line with one
-# T3 Code release. See fork/CONTEXT.md.
+# Bring this fork, its web build, and the Mac mini server (version and served
+# UI) in line with one T3 Code release. See fork/CONTEXT.md.
 #
 #   fork/sync.sh            use the version of the desktop app on the primary Mac
 #   fork/sync.sh 0.1.18     use an exact release
@@ -58,6 +58,9 @@ else
     T3CODE_HOME="$T3_HOME" T3CODE_INSTALL_BIN_DIR="$T3_HOME/bin" T3CODE_VERSION="$VERSION" sh
   launchctl kickstart -k "gui/$(id -u)/com.alexandra.t3code"
 fi
+
+say "Mac mini server UI"
+fork/server-ui.sh
 
 say "Frontend -> $PRIMARY:~/$FRONTEND_DIR"
 ssh "$PRIMARY" "mkdir -p '$FRONTEND_DIR'"

@@ -14,6 +14,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readPreparedConnection } from "../state/session";
 import { environmentThreadDetails } from "../state/threads";
 import type { SessionPhase } from "../types";
+import { unlockForkAudioOnGestures } from "./forkAudioUnlock";
 import { readAloudController } from "./readAloud";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 
@@ -38,17 +39,6 @@ Rules:
 - No markdown, lists, code, file paths, URLs, commit hashes, or numbers nobody needs to hear.
 - Output only the words to speak.`;
 
-const DEBUG_STORAGE_KEY = "t3code:fork-spoken-debug";
-
-// Temporary trace of the trigger's steps, readable from the desktop's localStorage.
-function trace(step: string, detail?: unknown): void {
-  try {
-    const previous = JSON.parse(localStorage.getItem(DEBUG_STORAGE_KEY) ?? "[]") as unknown[];
-    const entry = { at: new Date().toISOString(), step, detail };
-    localStorage.setItem(DEBUG_STORAGE_KEY, JSON.stringify([...previous.slice(-40), entry]));
-  } catch {}
-}
-
 const dictatedDrafts = new Set<string>();
 let pending: { readonly sentAt: number } | null = null;
 const spokenMessageIds = new Set<string>();
@@ -59,19 +49,14 @@ export function readForkSpokenRepliesEnabled(): boolean {
 
 /** Dictation put text into the draft `draftKey`. */
 export function markForkDictatedDraft(draftKey: string): void {
-  trace("dictated", draftKey);
   dictatedDrafts.add(draftKey);
+  // The capture-phase listener runs before the send handler takes the draft out of the set.
+  unlockForkAudioOnGestures(() => dictatedDrafts.size > 0 && readForkSpokenRepliesEnabled());
 }
 
 /** The draft `draftKey` was sent: its reply is spoken when dictation contributed to it. */
 export function forkDraftSent(draftKey: string): void {
   const dictated = dictatedDrafts.delete(draftKey);
-  trace("sent", {
-    draftKey,
-    dictated,
-    enabled: readForkSpokenRepliesEnabled(),
-    provider: getClientSettings().readAloud.provider,
-  });
   if (!dictated || !readForkSpokenRepliesEnabled()) return;
   if (getClientSettings().readAloud.provider === "off") return;
   pending = { sentAt: Date.now() };
@@ -114,7 +99,6 @@ function replyToSpeak(
 
 async function speak(environmentId: EnvironmentId, threadKey: string, id: string, reply: string) {
   const prepared = readPreparedConnection(environmentId);
-  trace("speak", { environmentId, prepared: prepared !== null, chars: reply.length });
   if (!prepared) return;
   const transcript = reply.length > MAX_REPLY_CHARS ? reply.slice(-MAX_REPLY_CHARS) : reply;
   const { text } = await runEnvironmentSpeech(
@@ -133,7 +117,6 @@ async function speak(environmentId: EnvironmentId, threadKey: string, id: string
     ),
   );
   const spoken = text.trim();
-  trace("summary", spoken.slice(0, 200));
   // The endpoint returns the input unchanged when generation yields nothing; never read that.
   if (!spoken || spoken === transcript.trim()) return;
   const settings = getClientSettings().readAloud;
@@ -163,13 +146,11 @@ export function useForkSpokenReplies(input: {
     }
     const reply =
       phase === "ready" && threadRef ? replyToSpeak(threadRef, items, current.sentAt) : null;
-    trace("check", { phase, items: items.length, reply: reply?.id ?? null });
     if (phase !== "ready") return;
     if (!reply || spokenMessageIds.has(reply.id)) return;
     pending = null;
     spokenMessageIds.add(reply.id);
     speak(environmentId, threadKey, reply.id, reply.text).catch((error: unknown) => {
-      trace("error", String(error));
       console.warn("[fork] spoken reply failed", error);
     });
   }, [environmentId, threadKey, phase, threadRef, items]);

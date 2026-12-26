@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/read-aloud";
 import { spokenWordAt } from "@t3tools/shared/read-aloud";
 import { readPreparedConnection } from "../state/session";
+import { takeForkUnlockedAudio } from "./forkAudioUnlock";
 import { canCapturePlayback, playbackLevels } from "./playbackLevels";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 
@@ -79,7 +80,7 @@ export const readAloudController = createReadAloudController(
     if (settings.provider === "system")
       return systemPlayback(text, settings.voice, settings.speed, settings.language);
     const speech = await environmentReadAloud.start(text, settings, signal, from);
-    const audio = new Audio();
+    const audio = takeForkUnlockedAudio() ?? new Audio();
     // CORS mode, like the environment's API requests, so the waveform can read what plays.
     audio.crossOrigin = "anonymous";
     audio.src = speech.url;
