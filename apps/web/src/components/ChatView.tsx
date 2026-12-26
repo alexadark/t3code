@@ -384,6 +384,7 @@ import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
+import { SubThreadLauncher } from "./chat/SubThreadLauncher";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
 import { useRemoteOpenState } from "~/remoteOpen";
@@ -3527,6 +3528,9 @@ export default function ChatView(props: ChatViewProps) {
                   ? gt`Available once the thread's worktree is set up.`
                   : null;
   const openSideChatStable = useStableCallback(() => void sideChat.open());
+  const readComposerModelSelectionStable = useStableCallback(
+    () => composerRef.current?.getSendContext().selectedModelSelection ?? null,
+  );
   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
   const askInSideChatStable = useStableCallback((citation: AssistantCitation) =>
     sideChat.openDraft(formatAssistantCitationForComposer(citation)),
@@ -4110,6 +4114,32 @@ export default function ChatView(props: ChatViewProps) {
     keybindings,
     "rightPanel.toggleMaximized",
   );
+  const subThreadParentRun = (() => {
+    const run = serverProjection?.runs.find(
+      (candidate) =>
+        candidate.rootNodeId !== null &&
+        (candidate.status === "preparing" ||
+          candidate.status === "starting" ||
+          candidate.status === "running" ||
+          candidate.status === "waiting"),
+    );
+    return run?.rootNodeId ? { runId: run.id, rootNodeId: run.rootNodeId } : null;
+  })();
+  const subThreadLauncher =
+    isServerThread && activeThreadId !== null && canOperateThread && !embedded && !poppedOut ? (
+      <SubThreadLauncher
+        environmentId={environmentId}
+        threadId={activeThreadId}
+        projectId={activeProject?.id ?? null}
+        providerStatuses={providerStatuses}
+        settings={settings}
+        keybindings={keybindings}
+        readDefaultModelSelection={readComposerModelSelectionStable}
+        runtimeMode={runtimeMode}
+        parentRun={subThreadParentRun}
+        askAgent={sendAppMessageStable}
+      />
+    ) : null;
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
@@ -4126,6 +4156,7 @@ export default function ChatView(props: ChatViewProps) {
       onToggleMaximized={toggleRightPanelMaximizedStable}
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
+      {subThreadLauncher}
       {panelToggleControls}
     </WorkspaceTitlebarControls>
   );
