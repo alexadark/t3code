@@ -26,7 +26,12 @@ import { observeResize } from "~/lib/observeResize";
 import { useUiStateStore } from "../../uiStateStore";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
-import type { ProjectIconColor, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
+import {
+  isThreadInProgress,
+  type ProjectIconColor,
+  type ScopedProjectRef,
+  type ThreadGroup,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AlarmClockOffIcon,
@@ -344,8 +349,13 @@ export function SidebarThreadGroup(props: {
   const headingStatus = localLastVisitedAtById
     ? resolveHeadingStatus(members, localLastVisitedAtById)
     : null;
-  const status = headingStatus
-    ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
+  const inProgress =
+    collapsed &&
+    members.some((thread) => isThreadInProgress(thread) && thread.settledOverride !== "settled");
+  const statusInput =
+    headingStatus ?? (inProgress ? { status: "ready" as const, goal: false, unread: false } : null);
+  const status = statusInput
+    ? resolveThreadStatusPresentation(gt, { ...statusInput, woke: false, inProgress })
     : null;
   const pullRequestCount = threadGroupPullRequestCount(members);
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;

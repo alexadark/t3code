@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
-import type { ContextMenuSource } from "@t3tools/contracts";
+import { type ContextMenuSource, isThreadInProgress } from "@t3tools/contracts";
 import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState } from "react";
@@ -89,6 +89,11 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         })),
       )
     : null;
+  const inProgress =
+    dot === null &&
+    hiddenThreads.some(
+      (thread) => isThreadInProgress(thread) && thread.settledOverride !== "settled",
+    );
   const hasCount = collapsed && hiddenThreads.length > 0;
   return (
     <li
@@ -179,6 +184,13 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
             <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
           </span>
+        ) : inProgress ? (
+          <>
+            <TopStatusIcon icon="progress" className="text-in-progress" />
+            <span className="sr-only">
+              {gt({ context: "thread status: kept to work on next" })`In progress`}
+            </span>
+          </>
         ) : null}
         {/* Widens to the new-thread button while it shows; empty, it also gives back its flex gap. */}
         <span
