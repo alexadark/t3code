@@ -1,5 +1,5 @@
 // Fork customization: a Done box on each Focus brief line. Checking it settles the linked thread
-// and clears its In progress marker, so the next brief drops it; unchecking reopens the thread.
+// and clears its In progress marker, so the next brief lists it once under Fini; unchecking reopens it.
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";

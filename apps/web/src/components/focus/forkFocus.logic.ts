@@ -70,8 +70,8 @@ Steps:
 Judging:
 - À reprendre: she owes the next move. The thread waits for her answer or approval (\`waitingForInput\`, a question at the end, a failed run), or work there was left unfinished and is not settled. Running agents that need nothing from her go here only as one closing line "En cours sans toi : <links>".
 - Fini: something of substance was completed since the previous brief. Drop it from the next brief.
-- Closed: a thread with \`settled: true\` in t3_thread_list was marked done by her. Leave it out entirely, even when the previous brief listed it under À reprendre, unless it got a new message after its \`settledAt\`.
-- Leave out entirely: quick lookups, one-off questions, small fixes already done, settled threads with nothing new, and anything already reported as Fini. When in doubt whether it matters to her next action, leave it out.
+- Closed: a thread with \`settled: true\` in t3_thread_list was marked done by her; it never goes under À reprendre unless it got a new message after its \`settledAt\`. If its \`settledAt\` is later than the previous brief (or there is no previous brief), put it under Fini in one line, even if you would otherwise leave it out. Otherwise leave it out.
+- Leave out entirely: quick lookups, one-off questions, small fixes already done, and anything already reported as Fini. When in doubt whether it matters to her next action, leave it out.
 
 Answer in French, informal "tu", in exactly this shape, with nothing before or after:
 
