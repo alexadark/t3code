@@ -434,6 +434,7 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 const WORKING_ONLY_KEY = "t3code:sidebar:working-only";
+const SINGLE_FOLDER_KEY = "t3code:sidebar:single-folder";
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -559,6 +560,8 @@ function useSidebarThreads(input: {
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
   // The working-only filter lists every match in place: no shelf, no closed folder, no preview cut.
   readonly workingOnly: boolean;
+  // Only one project folder is open at a time: the one opened last, or the open thread's.
+  readonly singleFolderMode: boolean;
 }) {
   const {
     projectScopeKey,
@@ -573,7 +576,12 @@ function useSidebarThreads(input: {
     folderGroups,
     keepEmptyFolders: keepEmpty,
     workingOnly,
+    singleFolderMode,
   } = input;
+  const [singleFolder, setSingleFolder] = useState<{
+    routeFolderKey: string | null;
+    openKey: string | null;
+  }>({ routeFolderKey: null, openKey: null });
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
   const workingShelfEnabled =
@@ -663,16 +671,31 @@ function useSidebarThreads(input: {
     visibleWorkingThreads,
   } = shelves;
   const busyFolderKeys = new Set<string>();
-  const projectFolders =
+  const groupedFolders =
     folderGroups === null
       ? null
-      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
+      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty);
+  const routeFolderKey =
+    groupedFolders?.find((folder) =>
+      folder.threads.some((thread) => threadShellKey(thread) === routeRowThreadKey),
+    )?.group.projectKey ?? null;
+  // Single-folder mode: opening a thread in another project makes that project the open one.
+  if (singleFolder.routeFolderKey !== routeFolderKey) {
+    setSingleFolder({ routeFolderKey, openKey: routeFolderKey });
+  }
+  const projectFolders =
+    groupedFolders === null
+      ? null
+      : groupedFolders.map((folder) => {
           const busy = folder.threads.some(
             (thread) => threadShellKey(thread) === routeRowThreadKey || isThreadWorking(thread),
           );
           if (busy) busyFolderKeys.add(folder.group.projectKey);
           const collapsed =
-            !workingOnly && !resolveFolderExpanded(projectExpandedById, folder.group, busy);
+            !workingOnly &&
+            (singleFolderMode
+              ? singleFolder.openKey !== folder.group.projectKey
+              : !resolveFolderExpanded(projectExpandedById, folder.group, busy));
           const showAll =
             workingOnly || (!collapsed && showAllFolderKeys.has(folder.group.projectKey));
           const all = adjacentGroupMembers(folder.threads);
@@ -751,6 +774,13 @@ function useSidebarThreads(input: {
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
+      if (singleFolderMode) {
+        setSingleFolder((current) => ({
+          ...current,
+          openKey: current.openKey === group.projectKey ? null : group.projectKey,
+        }));
+        return;
+      }
       const busy = busyFolderKeys.has(group.projectKey);
       setProjectExpanded(
         folderExpansionKeys(group, busy),
@@ -1291,6 +1321,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             : thread,
         );
   const [workingOnly, setWorkingOnly] = useLocalStorage(WORKING_ONLY_KEY, false, Schema.Boolean);
+  const [singleFolderMode, setSingleFolderMode] = useLocalStorage(
+    SINGLE_FOLDER_KEY,
+    true,
+    Schema.Boolean,
+  );
   // A working sub-thread has no row of its own, so it keeps its listed ancestor's row.
   const workingRowKeys = new Set(
     launchingThreads
@@ -1569,6 +1604,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     keepEmptyFolders: (group) =>
       !workingOnlyActive && (scopedProjectGroups.length > 0 || (group.pinned && !group.archived)),
     workingOnly: workingOnlyActive,
+    singleFolderMode,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -3960,6 +3996,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 setWorkingOnly((value) => !value);
                 scrollSidebarToTop(sidebarContentRef.current);
               }}
+              singleFolderMode={hasProjectFolders ? singleFolderMode : null}
+              onToggleSingleFolderMode={() => setSingleFolderMode((value) => !value)}
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}

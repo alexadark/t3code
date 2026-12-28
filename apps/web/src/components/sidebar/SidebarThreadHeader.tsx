@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { ActivityIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { ActivityIcon, ListCollapseIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -20,6 +20,9 @@ export interface SidebarThreadHeaderProps {
   workingOnly: boolean;
   workingCount: number;
   onToggleWorkingOnly: () => void;
+  /** Null when the sidebar lists no project folders. */
+  singleFolderMode: boolean | null;
+  onToggleSingleFolderMode: () => void;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -42,6 +45,8 @@ export function SidebarThreadHeader({
   workingOnly,
   workingCount,
   onToggleWorkingOnly,
+  singleFolderMode,
+  onToggleSingleFolderMode,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -126,6 +131,18 @@ export function SidebarThreadHeader({
                 {workingCount > 99 ? "99+" : workingCount}
               </span>
             ) : null}
+          </SidebarHeaderIconButton>
+        ) : null}
+        {singleFolderMode !== null ? (
+          <SidebarHeaderIconButton
+            label={
+              singleFolderMode ? gt`Let several projects stay open` : gt`Keep only one project open`
+            }
+            aria-pressed={singleFolderMode}
+            isActive={singleFolderMode}
+            onClick={onToggleSingleFolderMode}
+          >
+            <ListCollapseIcon />
           </SidebarHeaderIconButton>
         ) : null}
         <SidebarHeaderIconButton
