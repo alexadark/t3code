@@ -105,6 +105,7 @@ import {
   AlarmClockFilledIcon,
   CircleAlertFilledIcon,
   CircleCheckFilledIcon,
+  CircleDotFilledIcon,
   CircleHelpFilledIcon,
   ShieldAlertFilledIcon,
   UserAlertFilledIcon,
@@ -721,7 +722,7 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertFilledIcon,
   done: CircleCheckFilledIcon,
   woke: AlarmClockFilledIcon,
-  progress: CircleDotIcon,
+  progress: CircleDotFilledIcon,
 } as const;
 
 export function TopStatusIcon(props: {
@@ -822,7 +823,7 @@ export function resolveThreadStatusPresentation(
                               context: "thread status: kept to work on next",
                             })`In progress`,
                             icon: "progress" as const,
-                            className: "text-warning-foreground",
+                            className: "text-in-progress",
                           }
                         : null;
 }
@@ -1342,13 +1343,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           className={cn(
             "inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent text-xs hover:text-foreground",
             padding,
-            isInProgress ? "text-warning-foreground" : "text-muted-foreground",
+            isInProgress ? "text-in-progress" : "text-muted-foreground",
           )}
         />
       }
       label={isInProgress ? <T>Remove In progress</T> : <T>Mark In progress</T>}
     >
-      <CircleDotIcon className={iconSize} />
+      {isInProgress ? (
+        <CircleDotFilledIcon className={iconSize} />
+      ) : (
+        <CircleDotIcon className={iconSize} />
+      )}
     </SharedTooltipTrigger>
   );
   const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
