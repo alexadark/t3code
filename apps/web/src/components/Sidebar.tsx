@@ -3,6 +3,8 @@ import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef, isThreadInProgress } from "@t3tools/contracts";
+import { FocusSidebarRow } from "./focus/FocusSidebarRow";
+import { isFocusThread } from "./focus/forkFocus.logic";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   dropThreadContext,
@@ -1307,10 +1309,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
   const allThreads = useQuietThreadShells(isSearchingThreads);
-  const threads =
-    excludedEnvironmentIds.size === 0
-      ? allThreads
-      : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
+  // Fork: the Focus thread has its own pinned row above the list.
+  const threads = allThreads.filter(
+    (thread) => !isFocusThread(thread) && !excludedEnvironmentIds.has(thread.environmentId),
+  );
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const launchingThreads =
     promotingDraftThreadKeys.length === 0
@@ -3970,6 +3972,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               if (showRecentSearches) setSearchHighlightKey(null);
             }}
           >
+            {projects.length > 0 ? <FocusSidebarRow /> : null}
             <SidebarThreadHeader
               hasProjects={projects.length > 0 || excludedIds.length > 0}
               projectScope={

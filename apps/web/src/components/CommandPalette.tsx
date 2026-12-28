@@ -5,6 +5,7 @@ import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
+import { useForkFocus } from "./focus/useForkFocus";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -68,6 +69,7 @@ import {
   BugIcon,
   ChartNoAxesColumnIcon,
   LayoutDashboardIcon,
+  CrosshairIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -490,6 +492,7 @@ function OpenCommandPaletteDialog(props: {
   const router = useRouter();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
+  const { open: openFocus } = useForkFocus();
   const { openChildSearch, setOpen } = props;
   const { environments } = useEnvironments();
   const setEnvironmentPinned = useSetEnvironmentPinned();
@@ -2117,6 +2120,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:focus",
+    searchTerms: ["focus", "brief", "overview", "where am i", "en cours", "resume", "summary"],
+    title: gt`Open Focus`,
+    icon: <CrosshairIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await openFocus();
+    },
+  });
 
   actionItems.push({
     kind: "action",

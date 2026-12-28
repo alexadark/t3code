@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect } from "react";
 
+import { isFocusThread } from "../focus/forkFocus.logic";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { environmentThreadStateAtom, threadEnvironment } from "../../state/threads";
 
@@ -26,7 +27,8 @@ function forkTitleRefreshRunId(
     thread.titleRegeneration != null ||
     thread.archivedAt !== null ||
     thread.settledOverride === "settled" ||
-    thread.lineage.parentThreadId !== null
+    thread.lineage.parentThreadId !== null ||
+    isFocusThread(thread)
   ) {
     return null;
   }
