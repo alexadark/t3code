@@ -17,6 +17,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useScratchProject } from "../../hooks/useScratchProject";
 import { newMessageId, newThreadId } from "../../lib/utils";
 import { readEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import { useProjects, useQuietThreadShells } from "../../state/entities";
@@ -34,7 +35,6 @@ import {
   FOCUS_THREAD_TAG,
   FOCUS_THREAD_TITLE,
   isFocusThread,
-  lastActivityMs,
   selectFocusThreads,
 } from "./forkFocus.logic";
 
@@ -76,6 +76,7 @@ export function useForkFocus() {
   const threads = useQuietThreadShells();
   const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const { openScratchProject } = useScratchProject();
   const nowMinute = useNowMinute();
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     label: "focus brief",
@@ -97,13 +98,14 @@ export function useForkFocus() {
 
   const nowMs = Date.parse(`${nowMinute}:00.000Z`);
   const covered = selectFocusThreads(threads, nowMs);
-  const focusThread =
-    threads.find(
-      (thread) =>
-        isFocusThread(thread) &&
-        thread.archivedAt === null &&
-        thread.environmentId === primaryEnvironmentId,
-    ) ?? threads.find((thread) => isFocusThread(thread) && thread.archivedAt === null);
+  // Focus lives where the work is: its agent and its gate only see their own server's threads.
+  const homeEnvironmentId = busiestEnvironment(threads) ?? primaryEnvironmentId;
+  const focusThread = threads.find(
+    (thread) =>
+      isFocusThread(thread) &&
+      thread.archivedAt === null &&
+      thread.environmentId === homeEnvironmentId,
+  );
 
   const fail = (description?: string) => {
     toastManager.add({ type: "error", title: gt`Could not open Focus.`, description });
@@ -116,20 +118,19 @@ export function useForkFocus() {
     });
 
   const create = async () => {
-    if (primaryEnvironmentId === null) return fail();
-    const modelSelection = briefModelSelection(primaryEnvironmentId);
+    const environmentId = homeEnvironmentId;
+    if (environmentId === null) return fail();
+    const modelSelection = briefModelSelection(environmentId);
     if (modelSelection === null) return fail(gt`Focus needs the Claude provider.`);
+    // The server's "No project" folder: no project instructions or hooks reach the Focus agent.
     const homeProject =
-      projects.find(
-        (project) =>
-          project.environmentId === primaryEnvironmentId &&
-          project.id === newestThreadIn(threads, primaryEnvironmentId)?.projectId,
-      ) ?? projects.find((project) => project.environmentId === primaryEnvironmentId);
+      (await openScratchProject(environmentId, gt`Could not open Focus.`)) ??
+      projects.find((project) => project.environmentId === environmentId);
     if (!homeProject) return fail();
     const threadId = newThreadId();
     const createdAt = new Date().toISOString();
     const started = await startTurn({
-      environmentId: primaryEnvironmentId,
+      environmentId,
       input: {
         threadId,
         message: {
@@ -158,11 +159,11 @@ export function useForkFocus() {
     });
     if (started._tag === "Failure") return fail();
     await setTag({
-      environmentId: primaryEnvironmentId,
+      environmentId,
       input: { threadId, tag: FOCUS_THREAD_TAG, tagged: true },
     });
-    await saveTask(primaryEnvironmentId, homeProject.id, threadId);
-    await goTo(primaryEnvironmentId, threadId);
+    await saveTask(environmentId, homeProject.id, threadId);
+    await goTo(environmentId, threadId);
   };
 
   // Saved once per page load: the task then carries this build's prompt, model and gate.
@@ -228,11 +229,15 @@ export function useForkFocus() {
   return { activeCount: covered.length, open };
 }
 
-function newestThreadIn(threads: readonly EnvironmentThreadShell[], environmentId: EnvironmentId) {
-  let newest: EnvironmentThreadShell | undefined;
+function busiestEnvironment(threads: readonly EnvironmentThreadShell[]): EnvironmentId | null {
+  const counts = new Map<EnvironmentId, number>();
   for (const thread of threads) {
-    if (thread.environmentId !== environmentId || isFocusThread(thread)) continue;
-    if (!newest || lastActivityMs(thread) > lastActivityMs(newest)) newest = thread;
+    if (thread.archivedAt !== null || isFocusThread(thread)) continue;
+    counts.set(thread.environmentId, (counts.get(thread.environmentId) ?? 0) + 1);
   }
-  return newest;
+  let busiest: EnvironmentId | null = null;
+  for (const [environmentId, count] of counts) {
+    if (busiest === null || count > (counts.get(busiest) ?? 0)) busiest = environmentId;
+  }
+  return busiest;
 }
