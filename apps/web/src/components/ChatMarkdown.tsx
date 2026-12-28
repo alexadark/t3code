@@ -93,11 +93,12 @@ import React, {
 } from "react";
 import { parseAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import { parseComposerContextHref } from "@t3tools/shared/composerContextReferences";
-import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+import { parseThreadLinkHref, threadLinkCandidates } from "@t3tools/shared/threadLinks";
 import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import { Link } from "@tanstack/react-router";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink } from "./chat/MarkdownThreadLink";
+import { FocusBriefItem } from "./focus/FocusDoneCheckbox";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { artifactTemplateFromHastProperties } from "@t3tools/shared/codexArtifactTemplates";
 import {
@@ -247,7 +248,12 @@ import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
-import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
+import {
+  hastHasText,
+  hastPlainTextDeep,
+  leadingLinkHref,
+  plainHastText,
+} from "./chat/markdownHast.logic";
 import {
   extractCodeBlock,
   extractFenceLanguage,
@@ -1558,13 +1564,24 @@ const CHAT_MARKDOWN_COMPONENTS = {
       <ol {...props} start={start} style={gutterStyle ? { ...style, ...gutterStyle } : style} />
     );
   },
-  li: function MarkdownListItem({ node: _node, children, ...props }) {
+  li: function MarkdownListItem({ node, children, ...props }) {
     const { skills, threadRef, environmentId } = use(ChatMarkdownRendererContext);
-    return (
-      <li {...props}>
-        {renderSkillInlineMarkdownChildren(children, skills, threadRef, environmentId)}
-      </li>
-    );
+    const rendered = renderSkillInlineMarkdownChildren(children, skills, threadRef, environmentId);
+    const leadingHref = leadingLinkHref(node);
+    const leadingThread =
+      leadingHref && environmentId ? parseChatThreadLinkHref(leadingHref, environmentId) : null;
+    if (leadingThread && environmentId) {
+      return (
+        <FocusBriefItem
+          {...props}
+          hostRef={threadRef}
+          target={threadLinkCandidates(leadingThread, environmentId)[0]!}
+        >
+          {rendered}
+        </FocusBriefItem>
+      );
+    }
+    return <li {...props}>{rendered}</li>;
   },
   th: function MarkdownTableHeaderCell({ node: _node, children, ...props }) {
     const { skills, threadRef, environmentId } = use(ChatMarkdownRendererContext);
