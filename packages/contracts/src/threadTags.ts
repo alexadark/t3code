@@ -16,3 +16,10 @@ export type ThreadTag = typeof ThreadTag.Type;
 export const StoredThreadTags = Schema.Array(Schema.String).pipe(
   Schema.catchDecoding(() => Effect.succeedSome([])),
 );
+
+/** The tag behind the In progress marker: a thread the user keeps to work on next. */
+export const IN_PROGRESS_THREAD_TAG = "in-progress";
+
+export const isThreadInProgress = (thread: {
+  readonly tags?: ReadonlyArray<string> | undefined;
+}): boolean => thread.tags?.includes(IN_PROGRESS_THREAD_TAG) === true;

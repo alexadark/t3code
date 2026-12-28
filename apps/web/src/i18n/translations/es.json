@@ -23866,5 +23866,11 @@
   "db7510b9fd01d062": "Anulaciones",
   "4b0d04596075e4c8": "Todos los repositorios usan la cuenta predeterminada. Añade una anulación para usar otro inicio de sesión en un propietario o repositorio.",
   "1c62629150f90c20": "Todos los repositorios de este propietario",
-  "d474542c17ada902": "Añadir anulación"
+  "d474542c17ada902": "Añadir anulación",
+  "8d959f277c62e47a": "No se pudo actualizar el hilo",
+  "585b9536f3250d3b": "En curso",
+  "ecb40add55e44276": "Quitar En curso",
+  "7abfcf672d32fa16": "Marcar En curso",
+  "1282a34816c0d68d": "Quitar En curso",
+  "c09e60fbdecf42a1": "Marcar En curso"
 }

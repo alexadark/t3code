@@ -17,6 +17,7 @@ import {
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
   EnvironmentId,
+  IN_PROGRESS_THREAD_TAG,
   type ScopedThreadRef,
   ThreadId,
   sessionGrantsScope,
@@ -370,6 +371,11 @@ export function useThreadActions() {
   const unpinThreadMutation = useOrchestrationCommand(threadEnvironment.unpin, {
     reportFailure: false,
   });
+  const setThreadTagMutation = useOrchestrationCommand(
+    threadEnvironment.setTag,
+    { label: "thread in progress" },
+    threadTriagePermitted,
+  );
   const setThreadAutoSettleMutation = useOrchestrationCommand(threadEnvironment.setAutoSettle, {
     reportFailure: false,
   });
@@ -1042,6 +1048,22 @@ export function useThreadActions() {
     return result;
   };
 
+  const setThreadInProgress = async (target: ScopedThreadRef, inProgress: boolean) => {
+    const result = await setThreadTagMutation({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, tag: IN_PROGRESS_THREAD_TAG, tagged: inProgress },
+    });
+    // The official server knows nothing of the tag, so auto-settle is held off by hand meanwhile.
+    if (
+      result._tag === "Success" &&
+      readEnvironmentSupportsAutoSettleOptOut(target.environmentId) &&
+      (readThreadShell(target)?.autoSettleDisabledAt == null) === inProgress
+    ) {
+      await setThreadAutoSettle(target, !inProgress);
+    }
+    return result;
+  };
+
   const requestUnpinConfirmation = (message: string) => {
     const localApi = readLocalApi();
     return requestThreadUnpinConfirmation({
@@ -1261,6 +1283,7 @@ export function useThreadActions() {
     reorderActiveThread,
     markThreadUnread,
     setThreadAutoSettle,
+    setThreadInProgress,
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({
         environmentId: target.environmentId,

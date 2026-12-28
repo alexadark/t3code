@@ -14,6 +14,7 @@ export type ThreadActionMenuId =
   | "unpin"
   | "settle"
   | "unsettle"
+  | "in-progress"
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
@@ -117,6 +118,8 @@ export interface ThreadActionMenuState {
   readonly branch: string | null;
   readonly isPinned: boolean;
   readonly isSettled: boolean;
+  /** The user keeps the thread In progress to work on next. */
+  readonly isInProgress?: boolean;
   readonly autoSettleEnabled: boolean;
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
@@ -199,6 +202,7 @@ export function isThreadTriageAction(action: string): boolean {
   return (
     action === "settle" ||
     action === "unsettle" ||
+    action === "in-progress" ||
     action === "snooze" ||
     action === "unsnooze" ||
     action.startsWith("snooze:")
@@ -412,6 +416,16 @@ export function buildSidebarThreadMenuItems(
               },
         ]
       : []),
+    ...(state.supports.settlement && !state.isSettled && state.isInProgress !== undefined
+      ? [
+          {
+            id: "in-progress" as const,
+            label: state.isInProgress
+              ? resolve(msg("Remove In progress"))
+              : resolve(msg("Mark In progress")),
+          },
+        ]
+      : []),
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")) }]
       : []),
@@ -585,6 +599,17 @@ export function buildThreadActionMenuItems(
                 icon: "circle-check",
               }
             : { id: "settle" as const, label: resolve(msg("Settle thread")), icon: "circle-check" },
+        ]
+      : []),
+    ...(state.supports.settlement && !state.isSettled && state.isInProgress !== undefined
+      ? [
+          {
+            id: "in-progress" as const,
+            label: state.isInProgress
+              ? resolve(msg("Remove In progress"))
+              : resolve(msg("Mark In progress")),
+            icon: "timer",
+          },
         ]
       : []),
     ...(state.supports.snooze

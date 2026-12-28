@@ -25559,5 +25559,11 @@
   "db7510b9fd01d062": "Nadpisania",
   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
-  "d474542c17ada902": "Dodaj nadpisanie"
+  "d474542c17ada902": "Dodaj nadpisanie",
+  "8d959f277c62e47a": "Nie udało się zaktualizować wątku",
+  "585b9536f3250d3b": "W toku",
+  "ecb40add55e44276": "Usuń „W toku”",
+  "7abfcf672d32fa16": "Oznacz jako „W toku”",
+  "1282a34816c0d68d": "Usuń „W toku”",
+  "c09e60fbdecf42a1": "Oznacz jako „W toku”"
 }

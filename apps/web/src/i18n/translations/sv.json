@@ -23699,5 +23699,11 @@
   "db7510b9fd01d062": "Åsidosättningar",
   "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
   "1c62629150f90c20": "Alla repon som ägaren har",
-  "d474542c17ada902": "Lägg till åsidosättning"
+  "d474542c17ada902": "Lägg till åsidosättning",
+  "8d959f277c62e47a": "Det gick inte att uppdatera tråden",
+  "585b9536f3250d3b": "Pågår",
+  "ecb40add55e44276": "Ta bort Pågår",
+  "7abfcf672d32fa16": "Markera som Pågår",
+  "1282a34816c0d68d": "Ta bort Pågår",
+  "c09e60fbdecf42a1": "Markera som Pågår"
 }

@@ -20,6 +20,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   type ContextMenuSource,
+  isThreadInProgress,
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
@@ -101,6 +102,7 @@ export function useThreadActionMenu(input: {
     pinThread,
     confirmAndUnpinThread,
     setThreadAutoSettle,
+    setThreadInProgress,
     archiveThread,
     deleteThread,
     markThreadUnread,
@@ -162,6 +164,7 @@ export function useThreadActionMenu(input: {
         branch: thread.branch ?? null,
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
+        isInProgress: isThreadInProgress(thread),
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
@@ -310,6 +313,11 @@ export function useThreadActionMenu(input: {
           );
           return;
         }
+        case "in-progress":
+          await reportFailure(m(msg("Failed to update thread")), () =>
+            setThreadInProgress(threadRef, !isThreadInProgress(thread)),
+          );
+          return;
         case "auto-settle:enabled":
         case "auto-settle:disabled":
           await reportFailure(m(msg("Failed to update auto-settle")), () =>

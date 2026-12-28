@@ -23560,5 +23560,11 @@
   "db7510b9fd01d062": "Overrides",
   "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
   "1c62629150f90c20": "All of this owner's repositories",
-  "d474542c17ada902": "Add override"
+  "d474542c17ada902": "Add override",
+  "8d959f277c62e47a": "Failed to update thread",
+  "585b9536f3250d3b": "In progress",
+  "ecb40add55e44276": "Remove In progress",
+  "7abfcf672d32fa16": "Mark In progress",
+  "1282a34816c0d68d": "Remove In progress",
+  "c09e60fbdecf42a1": "Mark In progress"
 }

@@ -23974,5 +23974,11 @@
   "db7510b9fd01d062": "Remplacements",
   "4b0d04596075e4c8": "Chaque dépôt utilise le compte par défaut. Ajoutez un remplacement pour utiliser un autre identifiant pour un propriétaire ou un dépôt.",
   "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
-  "d474542c17ada902": "Ajouter un remplacement"
+  "d474542c17ada902": "Ajouter un remplacement",
+  "8d959f277c62e47a": "Impossible de mettre à jour le fil",
+  "585b9536f3250d3b": "En cours",
+  "ecb40add55e44276": "Retirer En cours",
+  "7abfcf672d32fa16": "Marquer En cours",
+  "1282a34816c0d68d": "Retirer En cours",
+  "c09e60fbdecf42a1": "Marquer En cours"
 }

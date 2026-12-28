@@ -39,6 +39,7 @@ import {
   type EnvironmentMachineKind,
   type ProjectIconColor,
   type ScopedThreadRef,
+  isThreadInProgress,
 } from "@t3tools/contracts";
 
 import type { TimestampFormat } from "@t3tools/contracts/settings";
@@ -52,6 +53,7 @@ import {
   CircleCheckIcon,
   CircleDashedIcon,
   CircleDotDashedIcon,
+  CircleDotIcon,
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
@@ -719,6 +721,7 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertFilledIcon,
   done: CircleCheckFilledIcon,
   woke: AlarmClockFilledIcon,
+  progress: CircleDotIcon,
 } as const;
 
 export function TopStatusIcon(props: {
@@ -741,6 +744,8 @@ export function resolveThreadStatusPresentation(
     readonly goal: boolean;
     readonly woke: boolean;
     readonly unread: boolean;
+    /** The user keeps the thread In progress to work on next. */
+    readonly inProgress?: boolean | undefined;
   },
 ) {
   return input.status === "preparing" || input.status === "working"
@@ -811,7 +816,15 @@ export function resolveThreadStatusPresentation(
                           icon: "done" as const,
                           className: "text-success-foreground",
                         }
-                      : null;
+                      : input.inProgress
+                        ? {
+                            label: gt({
+                              context: "thread status: kept to work on next",
+                            })`In progress`,
+                            icon: "progress" as const,
+                            className: "text-warning-foreground",
+                          }
+                        : null;
 }
 
 /** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
@@ -822,6 +835,7 @@ export function resolveSidebarThreadStatus(
   gt: ReturnType<typeof useGT>,
 ) {
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
+  const isInProgress = isThreadInProgress(thread) && thread.settledOverride !== "settled";
   const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
   const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
@@ -846,8 +860,9 @@ export function resolveSidebarThreadStatus(
           goal: thread.goal?.status === "active",
           woke: isWoke,
           unread: isUnread,
+          inProgress: isInProgress,
         });
-  return { status, topStatus, isWoke, isUnread };
+  return { status, topStatus, isWoke, isUnread, isInProgress };
 }
 
 export function ThreadTopStatusLabel(props: {
@@ -951,6 +966,8 @@ type SidebarThreadRowProps = {
   onSnooze: (threadRef: ScopedThreadRef, preset: Pick<SnoozePreset, "snoozedUntil">) => void;
   onUnsnooze: (threadRef: ScopedThreadRef) => void;
   onUnpin: (threadRef: ScopedThreadRef) => void;
+  /** Absent where the row cannot change it, such as the layout preview. */
+  onSetInProgress?: ((threadRef: ScopedThreadRef, inProgress: boolean) => void) | undefined;
   onAcknowledgeWoke: (threadRef: ScopedThreadRef, visitedAt: string) => void;
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
   /** A sample row in the layout editor: no live git, pull request or issue lookups, no hover card. */
@@ -1042,6 +1059,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onUnsnooze,
     onUnpin,
     onAcknowledgeWoke,
+    onSetInProgress,
     readOpensPullRequestsInRightPanel,
     renamingTitle,
     thread,
@@ -1126,19 +1144,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
-  const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
+  const { isUnread, status, isWoke, topStatus, isInProgress } = resolveSidebarThreadStatus(
     thread,
     lastVisitedAt,
     props.wokeAt,
     gt,
   );
-  const shouldRecede = shouldRecedeThreadListRow({
-    status,
-    isUnread,
-    isWoke,
-    isActive: props.isActive,
-    isSelected,
-  });
+  const shouldRecede =
+    !isInProgress &&
+    shouldRecedeThreadListRow({
+      status,
+      isUnread,
+      isWoke,
+      isActive: props.isActive,
+      isSelected,
+    });
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1238,6 +1258,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     event.stopPropagation();
     onSettle(threadRef);
   };
+  const handleInProgressClick = (event: ReactMouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onSetInProgress?.(threadRef, !isInProgress);
+  };
   const handleActionPointerDown = (event: ReactPointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
     event.stopPropagation();
@@ -1300,8 +1325,32 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Closing here, not just masking, keeps the menu from reopening when the button returns.
   if (snoozeMenuOpenRaw && !showSnoozeButton) setSnoozeMenuOpen(false);
   const snoozeMenuOpen = snoozeMenuOpenRaw && showSnoozeButton;
-  const hasStatusSlotControls = props.settlementSupported || showSnoozeButton || hasUnsentDraft;
+  const showInProgressButton =
+    onSetInProgress !== undefined && canTriageThread && variantAction !== "unsettle";
+  const hasStatusSlotControls =
+    props.settlementSupported || showSnoozeButton || hasUnsentDraft || showInProgressButton;
   const jumpHintLabel = snoozeMenuOpen ? null : props.jumpLabel;
+  const inProgressButton = (padding: string, iconSize: string) => (
+    <SharedTooltipTrigger
+      side="right"
+      render={
+        <button
+          type="button"
+          aria-label={isInProgress ? gt`Remove In progress` : gt`Mark In progress`}
+          aria-pressed={isInProgress}
+          onClick={handleInProgressClick}
+          className={cn(
+            "inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent text-xs hover:text-foreground",
+            padding,
+            isInProgress ? "text-warning-foreground" : "text-muted-foreground",
+          )}
+        />
+      }
+      label={isInProgress ? <T>Remove In progress</T> : <T>Mark In progress</T>}
+    >
+      <CircleDotIcon className={iconSize} />
+    </SharedTooltipTrigger>
+  );
   const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
     const url = targetUrl ?? pr?.url ?? currentLinkedPr?.url;
     if (!url) return;
@@ -1426,6 +1475,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ? "text-secondary-label"
                   : props.isActive ||
                       isWoke ||
+                      isInProgress ||
                       status === "input" ||
                       status === "action" ||
                       status === "request"
@@ -1905,7 +1955,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const hoverControlRenders =
       variantAction === "unsnooze"
         ? props.snoozeSupported
-        : props.settlementSupported || (variantAction !== "unsettle" && showSnoozeButton);
+        : props.settlementSupported ||
+          showInProgressButton ||
+          (variantAction !== "unsettle" && showSnoozeButton);
     return (
       <li
         data-thread-item={threadKey}
@@ -2165,6 +2217,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         onDismissWoke={handleDismissWoke}
                       />
                     ) : null}
+                    {showInProgressButton ? inProgressButton("px-2", "size-3") : null}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
                         side="right"
@@ -2338,6 +2391,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         onDismissWoke={handleDismissWoke}
                       />
                     ) : null}
+                    {showInProgressButton ? inProgressButton("px-1.5", "size-3.5") : null}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
                         side="right"
