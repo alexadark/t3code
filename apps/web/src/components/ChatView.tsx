@@ -256,6 +256,7 @@ import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import { useForkSpokenReplies } from "../speech/forkSpokenReplies";
+import { useForkTitleRefresh } from "./chat/forkTitleRefresh";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@t3tools/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
 import { cn } from "~/lib/utils";
@@ -2015,6 +2016,7 @@ export default function ChatView(props: ChatViewProps) {
     threadRef: routeThreadDetailRef,
     items: serverVisibleTurnItems,
   });
+  useForkTitleRefresh(routeThreadDetailRef);
   const displayedThreadRef = parseScopedThreadKey(displayedTimelineKey);
   const {
     worktreeSetup,
