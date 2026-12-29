@@ -158,3 +158,33 @@ export function groupIconColor(
 ): ProjectIconColor | undefined {
   return icon && icon.kind !== "emoji" ? icon.color : undefined;
 }
+
+const GROUP_COLORS = PROJECT_ICON_COLORS.map(({ value }) => value).filter(
+  (color) => color !== "gray",
+);
+
+/** Fork: a random colored icon for a new group, so each group is told apart at a glance. */
+export function randomThreadGroupIcon(): ProjectIconOverride {
+  const color = GROUP_COLORS[Math.floor(Math.random() * GROUP_COLORS.length)] ?? "blue";
+  return { kind: "lucide", name: "list-tree", color };
+}
+
+/** The group's own color, else one derived from its id for groups made without one. */
+export function threadGroupColor(group: {
+  readonly id: string;
+  readonly icon?: ProjectIconOverride | undefined;
+}): ProjectIconColor {
+  const own = groupIconColor(group.icon);
+  if (own) return own;
+  let hash = 0;
+  for (const char of group.id) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return GROUP_COLORS[Math.abs(hash) % GROUP_COLORS.length] ?? "blue";
+}
+
+const PROJECT_ICON_SWATCH_CLASSES = Object.fromEntries(
+  PROJECT_ICON_COLORS.map(({ value, swatchClassName }) => [value, swatchClassName]),
+) as Record<ProjectIconColor, string>;
+
+export function projectIconSwatchClassName(color: ProjectIconColor): string {
+  return PROJECT_ICON_SWATCH_CLASSES[color];
+}

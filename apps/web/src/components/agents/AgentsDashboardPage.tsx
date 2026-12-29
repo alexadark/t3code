@@ -5,7 +5,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { type ScopedThreadRef, isThreadInProgress } from "@t3tools/contracts";
+import { type ScopedThreadRef, type ThreadGroup, isThreadInProgress } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CornerDownRightIcon, Trash2Icon } from "lucide-react";
@@ -14,6 +14,11 @@ import type { ReactNode } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { cn } from "../../lib/utils";
+import {
+  projectIconColorClassName,
+  projectIconSwatchClassName,
+  threadGroupColor,
+} from "../../projectIconColors";
 import { useEnvironmentIdentities } from "../../state/environments";
 import { useProjects, useQuietThreadShells } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -164,6 +169,7 @@ export function AgentsDashboardPage() {
               />
             </span>
           </span>
+          {thread.group ? <GroupTag group={thread.group} /> : null}
           {parentTitle ? (
             <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
               <CornerDownRightIcon aria-hidden className="size-3 shrink-0" />
@@ -280,5 +286,25 @@ function CardAction(props: {
       </TooltipTrigger>
       <TooltipPopup side="top">{props.label}</TooltipPopup>
     </Tooltip>
+  );
+}
+
+function GroupTag(props: { readonly group: ThreadGroup }) {
+  const color = threadGroupColor(props.group);
+  return (
+    <span className="flex min-w-0">
+      <span
+        className={cn(
+          "inline-flex min-w-0 items-center gap-1 rounded-full border px-1.5 py-px text-2xs leading-4",
+          projectIconColorClassName(color),
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn("size-1.5 shrink-0 rounded-full", projectIconSwatchClassName(color))}
+        />
+        <span className="truncate">{props.group.name}</span>
+      </span>
+    </span>
   );
 }

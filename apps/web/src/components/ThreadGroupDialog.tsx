@@ -31,6 +31,7 @@ import {
 import { Input } from "./ui/input";
 import { toastManager } from "./ui/toast";
 import { ThreadGroupIcon } from "./ProjectFavicon";
+import { randomThreadGroupIcon } from "../projectIconColors";
 
 // The full Lucide set loads only when a group is edited.
 const GroupIconEditor = lazy(() => import("./ThreadGroupIconEditor"));
@@ -188,7 +189,7 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
     void apply(
       request.kind === "rename"
         ? { id: request.group.id, name: groupName, ...(icon ? { icon } : {}) }
-        : (namedGroup ?? { id: randomUUID(), name: groupName }),
+        : (namedGroup ?? { id: randomUUID(), name: groupName, icon: randomThreadGroupIcon() }),
     );
   };
   return (
