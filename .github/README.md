@@ -22,7 +22,7 @@ All fork work lives on the `custom` branch, one small commit per feature (`git l
 
 ### Agents dashboard
 
-- **Agents** dashboard: the grid icon in the row of icons at the bottom of the sidebar, between Settings and Usage (or **Open agents dashboard** in the command palette). It groups threads into Needs you, Working, In progress (orange dot), Finished and Failed. Click to open a thread.
+- **Agents** dashboard: the grid icon in the row of icons at the bottom of the sidebar, between Settings and Usage (or **Open agents dashboard** in the command palette). It groups threads into Needs you, Working, In progress (orange dot), Finished and Failed. Click to open a thread; hover a card to settle (✓) or delete it.
 - **Working only** button in the sidebar header lists only threads at work; its badge counts them.
 
 ### Voice and reply modes

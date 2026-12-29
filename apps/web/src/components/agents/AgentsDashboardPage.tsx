@@ -1,9 +1,18 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { type ScopedThreadRef, isThreadInProgress } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { CornerDownRightIcon } from "lucide-react";
+import { CheckIcon, CornerDownRightIcon, Trash2Icon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useThreadActions } from "../../hooks/useThreadActions";
 import { cn } from "../../lib/utils";
 import { useEnvironmentIdentities } from "../../state/environments";
 import { useProjects, useQuietThreadShells } from "../../state/entities";
@@ -17,6 +26,8 @@ import {
 } from "../Sidebar.logic";
 import { RelativeTimeLabel } from "../sidebar/SidebarThreadRow";
 import { ScrollArea } from "../ui/scroll-area";
+import { stackedThreadToast, toastManager } from "../ui/toast";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   AGENT_COLUMNS,
   groupAgents,
@@ -41,6 +52,30 @@ export function AgentsDashboardPage() {
   const environments = useEnvironmentIdentities();
   const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
   const nowMinute = useNowMinute();
+  const { settleThread, setThreadInProgress, confirmAndDeleteThread } = useThreadActions();
+
+  const reportFailure = (result: AtomCommandResult<unknown, unknown>, title: string) => {
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    const error = squashAtomCommandFailure(result);
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title,
+        description:
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : gt`An error occurred.`,
+      }),
+    );
+  };
+  // Settling clears the In progress marker too, as the Focus Done box does.
+  const settle = async (target: ScopedThreadRef, inProgress: boolean) => {
+    if (inProgress) await setThreadInProgress(target, false);
+    reportFailure(await settleThread(target), gt`Failed to settle thread`);
+  };
+  const remove = async (target: ScopedThreadRef, title: string) => {
+    reportFailure(await confirmAndDeleteThread(target, title), gt`Failed to delete thread`);
+  };
 
   const columns = groupAgents(
     threads,
@@ -77,8 +112,12 @@ export function AgentsDashboardPage() {
     failed: columnLabel.failed,
   };
 
+  const settleLabel = gt`Settle thread`;
+  const deleteLabel = gt`Delete thread`;
+
   const renderEntry = (column: AgentColumn, entry: AgentEntry) => {
     const { thread } = entry;
+    const target = scopeThreadRef(thread.environmentId, thread.id);
     const pill = resolveThreadStatusPill({
       thread: { ...thread, lastVisitedAt: entry.lastVisitedAt },
     });
@@ -91,13 +130,13 @@ export function AgentsDashboardPage() {
       environments.length > 1 ? environmentLabelById.get(thread.environmentId) : undefined,
     ].filter((part) => part !== undefined && part !== "");
     return (
-      <li key={`${thread.environmentId}:${thread.id}`}>
+      <li key={`${thread.environmentId}:${thread.id}`} className="group/agent relative">
         <button
           type="button"
           onClick={() =>
             void navigate({
               to: "/$environmentId/$threadId",
-              params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+              params: buildThreadRouteParams(target),
               // The dashboard is a stop on the way to the thread, not a page to go back to.
               replace: true,
             })
@@ -155,6 +194,23 @@ export function AgentsDashboardPage() {
             ) : null}
           </span>
         </button>
+        <span className="absolute end-1.5 bottom-1.5 flex gap-0.5 rounded-md bg-card opacity-0 transition-opacity group-focus-within/agent:opacity-100 group-hover/agent:opacity-100 pointer-coarse:opacity-100">
+          {column === "working" ? null : (
+            <CardAction
+              label={settleLabel}
+              onClick={() => void settle(target, isThreadInProgress(thread))}
+            >
+              <CheckIcon className="size-3.5" />
+            </CardAction>
+          )}
+          <CardAction
+            label={deleteLabel}
+            destructive
+            onClick={() => void remove(target, thread.title)}
+          >
+            <Trash2Icon className="size-3.5" />
+          </CardAction>
+        </span>
       </li>
     );
   };
@@ -195,5 +251,34 @@ export function AgentsDashboardPage() {
         </ScrollArea>
       </div>
     </AppRouteModal>
+  );
+}
+
+function CardAction(props: {
+  readonly label: string;
+  readonly destructive?: boolean;
+  readonly onClick: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        delay={300}
+        render={
+          <button
+            type="button"
+            aria-label={props.label}
+            onClick={props.onClick}
+            className={cn(
+              "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent",
+              props.destructive ? "hover:text-destructive" : "hover:text-foreground",
+            )}
+          />
+        }
+      >
+        {props.children}
+      </TooltipTrigger>
+      <TooltipPopup side="top">{props.label}</TooltipPopup>
+    </Tooltip>
   );
 }
