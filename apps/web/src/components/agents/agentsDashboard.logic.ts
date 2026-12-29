@@ -1,4 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { isThreadInProgress } from "@t3tools/contracts";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   hasUnseenCompletion,
@@ -6,9 +7,15 @@ import {
   resolveThreadRequest,
 } from "@t3tools/client-runtime/state/thread-status";
 
-export type AgentColumn = "needsYou" | "working" | "done" | "failed";
+export type AgentColumn = "needsYou" | "working" | "inProgress" | "done" | "failed";
 
-export const AGENT_COLUMNS: readonly AgentColumn[] = ["needsYou", "working", "done", "failed"];
+export const AGENT_COLUMNS: readonly AgentColumn[] = [
+  "needsYou",
+  "working",
+  "inProgress",
+  "done",
+  "failed",
+];
 
 /** How long a finished run stays on the dashboard once the user has opened it. */
 const DONE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -36,6 +43,7 @@ export function resolveAgentColumn(
   if (working) return "working";
   // A settled thread was put away by the user; only live work brings it back.
   if (thread.settledOverride === "settled") return null;
+  if (isThreadInProgress(thread)) return "inProgress";
   const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
   if (status === "failed" || status === "limited") return "failed";
   const run = thread.latestRun;
@@ -53,6 +61,7 @@ export function groupAgents(
   const columns: Record<AgentColumn, AgentEntry[]> = {
     needsYou: [],
     working: [],
+    inProgress: [],
     done: [],
     failed: [],
   };

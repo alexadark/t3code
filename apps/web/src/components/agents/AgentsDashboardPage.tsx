@@ -27,6 +27,7 @@ import {
 const COLUMN_DOT_CLASS: Record<AgentColumn, string> = {
   needsYou: "bg-indigo-500 dark:bg-indigo-300/90",
   working: "bg-sky-500 dark:bg-sky-300/80",
+  inProgress: "bg-in-progress",
   done: "bg-emerald-500 dark:bg-emerald-300/90",
   failed: "bg-red-500 dark:bg-red-300/90",
 };
@@ -62,12 +63,16 @@ export function AgentsDashboardPage() {
   const columnLabel: Record<AgentColumn, string> = {
     needsYou: gt({ context: "agents dashboard column: agents waiting for the user" })`Needs you`,
     working: gt({ context: "agents dashboard column" })`Working`,
+    inProgress: gt({
+      context: "agents dashboard column: threads the user keeps to work on next",
+    })`In progress`,
     done: gt({ context: "agents dashboard column: agents that finished" })`Finished`,
     failed: gt({ context: "agents dashboard column" })`Failed`,
   };
   const fallbackStatus: Record<AgentColumn, string> = {
     needsYou: columnLabel.needsYou,
     working: columnLabel.working,
+    inProgress: columnLabel.inProgress,
     done: gt({ context: "agent status: finished and already seen" })`Done`,
     failed: columnLabel.failed,
   };
@@ -131,11 +136,18 @@ export function AgentsDashboardPage() {
               aria-hidden
               className={cn(
                 "size-1.5 shrink-0 rounded-full",
-                pill?.dotClass ?? "bg-muted-foreground/50",
+                pill?.dotClass ??
+                  (column === "inProgress" ? "bg-in-progress" : "bg-muted-foreground/50"),
                 pill?.pulse && "motion-safe:animate-status-pulse",
               )}
             />
-            <span className={cn("shrink-0", pill?.colorClass ?? "text-muted-foreground")}>
+            <span
+              className={cn(
+                "shrink-0",
+                pill?.colorClass ??
+                  (column === "inProgress" ? "text-in-progress" : "text-muted-foreground"),
+              )}
+            >
               {pill ? m(pill.label) : fallbackStatus[column]}
             </span>
             {place.length > 0 ? (
@@ -157,7 +169,7 @@ export function AgentsDashboardPage() {
           <AppRouteModalClose />
         </header>
         <ScrollArea className="min-h-0 flex-1" observeContent>
-          <div className="grid gap-x-4 gap-y-6 p-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-x-4 gap-y-6 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {AGENT_COLUMNS.map((column) => (
               <section key={column} className="flex min-w-0 flex-col gap-2">
                 <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
