@@ -5,11 +5,16 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { type ScopedThreadRef, type ThreadGroup, isThreadInProgress } from "@t3tools/contracts";
+import {
+  type ProjectIconColor,
+  type ScopedThreadRef,
+  type ThreadGroup,
+  isThreadInProgress,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CornerDownRightIcon, Trash2Icon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useThreadActions } from "../../hooks/useThreadActions";
@@ -82,7 +87,8 @@ export function AgentsDashboardPage() {
     reportFailure(await confirmAndDeleteThread(target, title), gt`Failed to delete thread`);
   };
 
-  const columns = groupAgents(
+  const [groupFilterRaw, setGroupFilter] = useState<string | null>(null);
+  const allColumns = groupAgents(
     threads,
     (thread) =>
       resolveThreadLastVisitedAt(
@@ -91,6 +97,20 @@ export function AgentsDashboardPage() {
       ),
     Date.parse(`${nowMinute}:00.000Z`),
   );
+  const groups = dashboardGroups(allColumns);
+  // A filter on a group that left the dashboard falls back to everything.
+  const groupFilter = groups.some((entry) => entry.group.id === groupFilterRaw)
+    ? groupFilterRaw
+    : null;
+  const columns =
+    groupFilter === null
+      ? allColumns
+      : (Object.fromEntries(
+          AGENT_COLUMNS.map((column) => [
+            column,
+            allColumns[column].filter((entry) => entry.thread.group?.id === groupFilter),
+          ]),
+        ) as typeof allColumns);
   const projectTitleByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project.title] as const),
   );
@@ -230,6 +250,29 @@ export function AgentsDashboardPage() {
           </h1>
           <AppRouteModalClose />
         </header>
+        {groups.length > 0 ? (
+          <div
+            role="group"
+            aria-label={gt`Filter by group`}
+            className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-5 py-2.5"
+          >
+            <FilterChip
+              pressed={groupFilter === null}
+              onClick={() => setGroupFilter(null)}
+              label={gt({ context: "agents dashboard filter: every group" })`All`}
+            />
+            {groups.map(({ group, count }) => (
+              <FilterChip
+                key={group.id}
+                pressed={groupFilter === group.id}
+                onClick={() => setGroupFilter(groupFilter === group.id ? null : group.id)}
+                label={group.name}
+                count={count}
+                color={threadGroupColor(group)}
+              />
+            ))}
+          </div>
+        ) : null}
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <div className="grid gap-x-4 gap-y-6 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {AGENT_COLUMNS.map((column) => (
@@ -306,5 +349,60 @@ function GroupTag(props: { readonly group: ThreadGroup }) {
         <span className="truncate">{props.group.name}</span>
       </span>
     </span>
+  );
+}
+
+function dashboardGroups(columns: Record<AgentColumn, AgentEntry[]>) {
+  const byId = new Map<string, { group: ThreadGroup; count: number }>();
+  for (const column of AGENT_COLUMNS) {
+    for (const { thread } of columns[column]) {
+      if (!thread.group) continue;
+      const known = byId.get(thread.group.id);
+      if (known) {
+        known.count += 1;
+        // One member may carry the icon the others lack.
+        if (!known.group.icon && thread.group.icon) known.group = thread.group;
+      } else {
+        byId.set(thread.group.id, { group: thread.group, count: 1 });
+      }
+    }
+  }
+  return [...byId.values()].toSorted(
+    (a, b) => b.count - a.count || a.group.name.localeCompare(b.group.name),
+  );
+}
+
+function FilterChip(props: {
+  readonly pressed: boolean;
+  readonly onClick: () => void;
+  readonly label: string;
+  readonly count?: number;
+  readonly color?: ProjectIconColor;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={props.pressed}
+      onClick={props.onClick}
+      className={cn(
+        "inline-flex max-w-56 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+        props.pressed
+          ? "border-foreground/30 bg-accent text-foreground"
+          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+      )}
+    >
+      {props.color ? (
+        <span
+          aria-hidden
+          className={cn("size-2 shrink-0 rounded-full", projectIconSwatchClassName(props.color))}
+        />
+      ) : null}
+      <span className={cn("truncate", props.color && projectIconColorClassName(props.color))}>
+        {props.label}
+      </span>
+      {props.count === undefined ? null : (
+        <span className="tabular-nums text-muted-foreground">{props.count}</span>
+      )}
+    </button>
   );
 }
