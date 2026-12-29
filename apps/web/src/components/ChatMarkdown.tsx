@@ -2489,8 +2489,15 @@ function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslan
           );
         }
         case "p":
-        case "li":
           return hastTextHasChip(node, skills);
+        case "li": {
+          // Fork: a line opening with a thread link may get the Focus Done box.
+          const leadingHref = leadingLinkHref(node);
+          return (
+            (leadingHref !== null && parseChatThreadLinkHref(leadingHref, null) !== null) ||
+            hastTextHasChip(node, skills)
+          );
+        }
         default:
           return false;
       }
