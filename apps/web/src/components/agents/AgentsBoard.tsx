@@ -31,7 +31,11 @@ import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { useAgentsBoardStore } from "./agentsBoardStore";
+import {
+  AGENTS_BOARD_MIN_WIDTH,
+  AGENTS_THREAD_MIN_WIDTH,
+  useAgentsBoardStore,
+} from "./agentsBoardStore";
 import {
   AGENT_COLUMNS,
   agentProjectKey,
@@ -66,6 +70,7 @@ function OpenAgentsBoard() {
   const paneKey = useAgentsBoardStore((state) => state.paneKey);
   const setPaneKey = useAgentsBoardStore((state) => state.setPaneKey);
   const setOpen = useAgentsBoardStore((state) => state.setOpen);
+  const width = useAgentsBoardStore((state) => state.width);
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
   const {
@@ -226,13 +231,15 @@ function OpenAgentsBoard() {
   return (
     <section
       aria-label={gt`Agents`}
+      style={split ? { width } : undefined}
       className={cn(
-        "flex h-dvh min-w-0 flex-col bg-background",
-        // Beside a thread the board is as wide as its columns; alone it takes the main area
-        // and the thread stays mounted, hidden, behind it.
-        split ? "max-w-[55%] min-w-72 shrink-0 border-e max-md:hidden" : "flex-1 [&+main]:hidden",
+        "relative flex h-dvh min-w-0 flex-col bg-background",
+        // Alone the board takes the main area and the thread stays mounted, hidden, behind it.
+        // The thread keeps a workable width however wide the board was left.
+        split ? "border-e max-md:hidden [&+main]:min-w-104" : "flex-1 [&+main]:hidden",
       )}
     >
+      {split ? <BoardResizeHandle label={gt`Resize the board`} /> : null}
       <header className="flex min-h-[52px] shrink-0 items-center gap-1 border-b ps-5 pe-2 [[data-state=collapsed]~&]:ps-14">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">
           <T>Dashboard</T>
@@ -310,8 +317,11 @@ function OpenAgentsBoard() {
         ) : (
           <div
             className={cn(
-              "grid gap-x-4 gap-y-6 p-5 sm:grid-flow-col",
-              split ? "sm:auto-cols-[16rem]" : "sm:auto-cols-[minmax(15rem,22rem)]",
+              "grid gap-x-4 gap-y-6 p-5",
+              // Beside a thread the columns wrap to the board's width.
+              split
+                ? "grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]"
+                : "sm:grid-flow-col sm:auto-cols-[minmax(15rem,22rem)]",
             )}
           >
             {shown.map((column) => (
@@ -333,6 +343,35 @@ function OpenAgentsBoard() {
         )}
       </ScrollArea>
     </section>
+  );
+}
+
+function BoardResizeHandle(props: { readonly label: string }) {
+  const resize = (clientX: number, handle: HTMLElement) => {
+    const board = handle.parentElement;
+    const shell = board?.parentElement;
+    if (!board || !shell) return;
+    const left = board.getBoundingClientRect().left;
+    const max = shell.getBoundingClientRect().right - AGENTS_THREAD_MIN_WIDTH - left;
+    const next = Math.min(max, Math.round(clientX - left));
+    useAgentsBoardStore.getState().setWidth(Math.max(AGENTS_BOARD_MIN_WIDTH, next));
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={props.label}
+      className="absolute inset-y-0 -end-1 z-10 w-2 cursor-col-resize touch-none hover:bg-border active:bg-border"
+      onPointerDown={(event) => {
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId))
+          resize(event.clientX, event.currentTarget);
+      }}
+      onPointerUp={() => useAgentsBoardStore.getState().saveWidth()}
+    />
   );
 }
 

@@ -385,6 +385,7 @@ import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
+import { AgentsPaneClose } from "./agents/AgentsPaneClose";
 import { SubThreadLauncher } from "./chat/SubThreadLauncher";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -4160,6 +4161,7 @@ export default function ChatView(props: ChatViewProps) {
     >
       {subThreadLauncher}
       {panelToggleControls}
+      {embedded ? null : <AgentsPaneClose />}
     </WorkspaceTitlebarControls>
   );
   const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
@@ -4937,6 +4939,7 @@ export default function ChatView(props: ChatViewProps) {
                 />
                 {subThreadLauncher}
                 {panelToggleControls}
+                {embedded ? null : <AgentsPaneClose />}
               </div>
             ) : null
           }
