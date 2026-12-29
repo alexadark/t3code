@@ -10,11 +10,17 @@ import { readLocalStorageValue } from "../../hooks/useLocalStorage";
 import { isMacPlatform } from "../../lib/utils";
 import { environmentThreadShells } from "../../state/threads";
 import { setForkAttentionCount } from "../../threadNotifications";
-import { buildThreadRouteParams, resolveThreadRouteRef } from "../../threadRoutes";
+import {
+  buildThreadRouteParams,
+  resolveThreadRouteRef,
+  resolveThreadRouteTarget,
+} from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { isFocusThread } from "../focus/forkFocus.logic";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { isAppModalPage } from "../sidebar/mainAppLocation";
 import { toastManager } from "../ui/toast";
+import { useAgentsBoardStore } from "./agentsBoardStore";
 import {
   attentionQueue,
   filterAgentColumns,
@@ -23,10 +29,9 @@ import {
   type AgentColumns,
 } from "./agentsDashboard.logic";
 
-export const FORK_SIDEBAR_VIEW_STORAGE_KEY = "t3code:fork-sidebar-view";
-export const ForkSidebarView = Schema.Literals(["projects", "agents"]);
+export const FORK_AGENTS_PROJECT_FILTER_STORAGE_KEY = "t3code:fork-agents-project-filter";
 export const FORK_AGENTS_GROUP_FILTER_STORAGE_KEY = "t3code:fork-agents-group-filter";
-export const ForkAgentsGroupFilter = Schema.NullOr(Schema.String);
+export const ForkAgentsFilter = Schema.NullOr(Schema.String);
 
 export function resolveAgentColumns(
   threads: readonly EnvironmentThreadShell[],
@@ -53,18 +58,29 @@ function readAgentColumns(registry: AtomRegistry.AtomRegistry): AgentColumns {
   );
 }
 
-/** Opens the next thread that waits for the user. The sidebar's group filter narrows it. */
+/** Opens the next thread that waits for the user. An open board's filters narrow it. */
 export async function openNextAttention(
   registry: AtomRegistry.AtomRegistry,
   router: AnyRouter,
 ): Promise<void> {
-  const filtered =
-    readLocalStorageValue(FORK_SIDEBAR_VIEW_STORAGE_KEY, "projects", ForkSidebarView) === "agents"
-      ? readLocalStorageValue(FORK_AGENTS_GROUP_FILTER_STORAGE_KEY, null, ForkAgentsGroupFilter)
-      : null;
   const all = readAgentColumns(registry);
-  const narrowed = attentionQueue(filterAgentColumns(all, filtered));
-  // A filter on a group that left the dashboard falls back to everything.
+  const narrowed = useAgentsBoardStore.getState().open
+    ? attentionQueue(
+        filterAgentColumns(all, {
+          projectKey: readLocalStorageValue(
+            FORK_AGENTS_PROJECT_FILTER_STORAGE_KEY,
+            null,
+            ForkAgentsFilter,
+          ),
+          groupId: readLocalStorageValue(
+            FORK_AGENTS_GROUP_FILTER_STORAGE_KEY,
+            null,
+            ForkAgentsFilter,
+          ),
+        }),
+      )
+    : [];
+  // A filter on a project or group that left the dashboard falls back to everything.
   const queue = narrowed.length > 0 ? narrowed : attentionQueue(all);
   const openRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
   const next = nextAttentionEntry(queue, openRef === null ? null : scopedThreadKey(openRef));
@@ -100,6 +116,22 @@ export function startForkAttention(registry: AtomRegistry.AtomRegistry, router: 
     },
     { capture: true },
   );
+  // With the board up, a thread opened from anywhere shows beside it. Settings and Usage open
+  // over the thread and are not a change of thread.
+  const readRouteKey = () => {
+    const target = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
+    if (target === null) return null;
+    return target.kind === "server" ? scopedThreadKey(target.threadRef) : target.draftId;
+  };
+  let routeKey = readRouteKey();
+  router.subscribe("onResolved", () => {
+    if (isAppModalPage(router.state.location.pathname)) return;
+    const next = readRouteKey();
+    if (next === routeKey) return;
+    routeKey = next;
+    const board = useAgentsBoardStore.getState();
+    if (board.open) board.setPaneKey(next);
+  });
   const updateCount = () => setForkAttentionCount(readAgentColumns(registry).needsYou.length);
   registry.subscribe(environmentThreadShells.quietThreadShellsAtom, updateCount);
   updateCount();

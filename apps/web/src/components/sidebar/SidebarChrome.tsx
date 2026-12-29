@@ -1,3 +1,4 @@
+import { toggleAgentsBoard } from "../agents/agentsBoardStore";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -268,7 +269,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
   const handleAgentsClick = () => {
     closeMobileSidebar();
-    void navigate({ to: "/agents" });
+    toggleAgentsBoard();
   };
 
   const handleBackClick = () => {

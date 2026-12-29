@@ -1,3 +1,4 @@
+import { toggleAgentsBoard } from "./agents/agentsBoardStore";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -2139,7 +2140,7 @@ function OpenCommandPaletteDialog(props: {
     title: gt`Open agents dashboard`,
     icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      await navigate({ to: "/agents" });
+      toggleAgentsBoard();
     },
   });
 

@@ -22,9 +22,10 @@ All fork work lives on the `custom` branch, one small commit per feature (`git l
 
 ### Agents dashboard
 
-- **Agents** dashboard: the grid icon in the row of icons at the bottom of the sidebar, between Pull requests and Usage (Issues is removed from that row) (or **Open agents dashboard** in the command palette). It groups threads into Needs you, Working, In progress (orange dot), Finished and Failed. Cards show the thread's group as a colored tag; the chips at the top filter by group. Click to open a thread; hover a card to settle (✓) or delete it.
-- **Projects | Dashboard** switch at the top of the sidebar: Dashboard shows the same threads by state in the sidebar itself, so the list stays visible beside the open thread. The count on the switch is the number of threads in Needs you; the app badge shows it too. The group filter is shared with the full dashboard and remembered.
-- **Next** (the ⏭ button beside the switch, or `Cmd+E`): opens the next thread that waits for you, Needs you first, then finished runs not opened yet.
+- **Dashboard**: the row at the top of the sidebar (or the grid icon at the bottom, or **Open agents dashboard** in the command palette). It shows threads in columns: Needs you, Working, In progress (orange dot), Finished and Failed; an empty column is hidden. Cards show the thread's project and, when it has one, its group as a colored tag; the chips at the top filter by project and by group, and both filters are remembered.
+- Click a card and the thread opens beside the columns, so you work in it with the board still in view. ⤢ in the board's header shows the board alone again; ✕ closes it. Hover a card to settle (✓) or delete it. With the board up, a thread opened from anywhere shows beside it.
+- The count on the Dashboard row is the number of threads in Needs you; the app badge shows it too.
+- **Next** (the ⏭ button on the row and in the board's header, or `Cmd+E`): opens the next thread to work on, Needs you first, then In progress.
 - **Working only** button in the sidebar header lists only threads at work; its badge counts them.
 
 ### Voice mode

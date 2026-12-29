@@ -88,14 +88,38 @@ export function groupAgents(
 
 export type AgentColumns = Record<AgentColumn, AgentEntry[]>;
 
-export function filterAgentColumns(columns: AgentColumns, groupId: string | null): AgentColumns {
-  if (groupId === null) return columns;
+export interface AgentFilter {
+  /** `environmentId:projectId`, or null for every project. */
+  readonly projectKey: string | null;
+  readonly groupId: string | null;
+}
+
+export const agentProjectKey = (thread: EnvironmentThreadShell) =>
+  `${thread.environmentId}:${thread.projectId}`;
+
+export function filterAgentColumns(columns: AgentColumns, filter: AgentFilter): AgentColumns {
+  if (filter.projectKey === null && filter.groupId === null) return columns;
   return Object.fromEntries(
     AGENT_COLUMNS.map((column) => [
       column,
-      columns[column].filter((entry) => entry.thread.group?.id === groupId),
+      columns[column].filter(
+        ({ thread }) =>
+          (filter.projectKey === null || agentProjectKey(thread) === filter.projectKey) &&
+          (filter.groupId === null || thread.group?.id === filter.groupId),
+      ),
     ]),
   ) as AgentColumns;
+}
+
+export function dashboardProjects(columns: AgentColumns) {
+  const counts = new Map<string, number>();
+  for (const column of AGENT_COLUMNS) {
+    for (const { thread } of columns[column]) {
+      const key = agentProjectKey(thread);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  return [...counts].map(([key, count]) => ({ key, count })).toSorted((a, b) => b.count - a.count);
 }
 
 export function dashboardGroups(columns: AgentColumns) {
@@ -118,9 +142,9 @@ export function dashboardGroups(columns: AgentColumns) {
   );
 }
 
-/** What "Next" walks through: agents waiting for the user, then results not opened yet. */
+/** What "Next" walks through: agents waiting for the user, then the threads kept in progress. */
 export function attentionQueue(columns: AgentColumns): AgentEntry[] {
-  return [...columns.needsYou, ...columns.done.filter((entry) => entry.unseen)];
+  return [...columns.needsYou, ...columns.inProgress];
 }
 
 /** The entry after the open thread, wrapping around; null when nothing else waits. */

@@ -3,7 +3,7 @@ import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef, isThreadInProgress } from "@t3tools/contracts";
-import { AgentsSidebarList, AgentsSidebarToggle, useForkSidebarView } from "./agents/AgentsSidebar";
+import { AgentsSidebarRow } from "./agents/AgentsSidebarRow";
 import { FocusSidebarRow } from "./focus/FocusSidebarRow";
 import { isFocusThread } from "./focus/forkFocus.logic";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
@@ -1308,9 +1308,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
-  // Fork: the dashboard replaces the project list; a search still shows its results.
-  const [forkSidebarView] = useForkSidebarView();
-  const showAgentsView = forkSidebarView === "agents" && !isSearchingThreads && !showRecentSearches;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
   const allThreads = useQuietThreadShells(isSearchingThreads);
   // Fork: the Focus thread has its own pinned row above the list.
@@ -3976,7 +3973,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               if (showRecentSearches) setSearchHighlightKey(null);
             }}
           >
-            {projects.length > 0 ? <AgentsSidebarToggle /> : null}
+            {projects.length > 0 ? <AgentsSidebarRow /> : null}
             {projects.length > 0 ? <FocusSidebarRow /> : null}
             <SidebarThreadHeader
               hasProjects={projects.length > 0 || excludedIds.length > 0}
@@ -4024,8 +4021,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </SidebarGroup>
         }
       >
-        {showAgentsView ? <AgentsSidebarList /> : null}
-        <SidebarGroup className={cn("flex-1", showAgentsView && "hidden")} role="presentation">
+        <SidebarGroup className="flex-1" role="presentation">
           {showRecentSearches ? (
             <>
               <ul

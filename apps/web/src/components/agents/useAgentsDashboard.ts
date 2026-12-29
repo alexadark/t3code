@@ -14,10 +14,16 @@ import { useThreadActions } from "../../hooks/useThreadActions";
 import { useQuietThreadShells } from "../../state/entities";
 import { useUiStateStore } from "../../uiStateStore";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { dashboardGroups, filterAgentColumns, type AgentColumn } from "./agentsDashboard.logic";
+import {
+  dashboardGroups,
+  dashboardProjects,
+  filterAgentColumns,
+  type AgentColumn,
+} from "./agentsDashboard.logic";
 import {
   FORK_AGENTS_GROUP_FILTER_STORAGE_KEY,
-  ForkAgentsGroupFilter,
+  FORK_AGENTS_PROJECT_FILTER_STORAGE_KEY,
+  ForkAgentsFilter,
   resolveAgentColumns,
 } from "./forkAttention";
 
@@ -25,21 +31,35 @@ export function useAgentsDashboard() {
   const threads = useQuietThreadShells();
   const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
   const nowMinute = useNowMinute();
+  const [projectFilterRaw, setProjectFilter] = useLocalStorage(
+    FORK_AGENTS_PROJECT_FILTER_STORAGE_KEY,
+    null,
+    ForkAgentsFilter,
+  );
   const [groupFilterRaw, setGroupFilter] = useLocalStorage(
     FORK_AGENTS_GROUP_FILTER_STORAGE_KEY,
     null,
-    ForkAgentsGroupFilter,
+    ForkAgentsFilter,
   );
   const allColumns = resolveAgentColumns(threads, localVisits, Date.parse(`${nowMinute}:00.000Z`));
-  const groups = dashboardGroups(allColumns);
-  // A filter on a group that left the dashboard falls back to everything.
+  // A filter on a project or group that left the dashboard falls back to everything.
+  const projects = dashboardProjects(allColumns);
+  const projectFilter = projects.some((entry) => entry.key === projectFilterRaw)
+    ? projectFilterRaw
+    : null;
+  const groups = dashboardGroups(
+    filterAgentColumns(allColumns, { projectKey: projectFilter, groupId: null }),
+  );
   const groupFilter = groups.some((entry) => entry.group.id === groupFilterRaw)
     ? groupFilterRaw
     : null;
   return {
     threads,
     allColumns,
-    columns: filterAgentColumns(allColumns, groupFilter),
+    columns: filterAgentColumns(allColumns, { projectKey: projectFilter, groupId: groupFilter }),
+    projects,
+    projectFilter,
+    setProjectFilter,
     groups,
     groupFilter,
     setGroupFilter,

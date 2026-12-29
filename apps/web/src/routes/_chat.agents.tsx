@@ -1,7 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { AgentsDashboardPage } from "../components/agents/AgentsDashboardPage";
+import { useAgentsBoardStore } from "../components/agents/agentsBoardStore";
 
+// Fork: the board lives in the main area, not on a page; an old link opens it there.
 export const Route = createFileRoute("/_chat/agents")({
-  component: AgentsDashboardPage,
+  beforeLoad: () => {
+    useAgentsBoardStore.getState().setOpen(true);
+    throw redirect({ to: "/", replace: true });
+  },
 });

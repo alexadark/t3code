@@ -1,8 +1,18 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+// Fork customization: the agents board. It shares the main area with the open thread, so a card
+// opens beside the columns instead of replacing them.
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { type ProjectIconColor, type ThreadGroup, isThreadInProgress } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { CheckIcon, CornerDownRightIcon, Trash2Icon } from "lucide-react";
+import {
+  CheckIcon,
+  CornerDownRightIcon,
+  FolderIcon,
+  Maximize2Icon,
+  SkipForwardIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
@@ -11,22 +21,31 @@ import {
   projectIconSwatchClassName,
   threadGroupColor,
 } from "../../projectIconColors";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironmentIdentities } from "../../state/environments";
 import { useProjects } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
 import { resolveThreadStatusPill, resolveWorkingStartedAt } from "../Sidebar.logic";
 import { RelativeTimeLabel } from "../sidebar/SidebarThreadRow";
+import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { AGENT_COLUMNS, type AgentColumn, type AgentEntry } from "./agentsDashboard.logic";
+import { useAgentsBoardStore } from "./agentsBoardStore";
+import {
+  AGENT_COLUMNS,
+  agentProjectKey,
+  type AgentColumn,
+  type AgentEntry,
+} from "./agentsDashboard.logic";
+import { NEXT_ATTENTION_SHORTCUT_LABEL, openNextAttention } from "./forkAttention";
 import {
   useAgentCardActions,
   useAgentColumnLabels,
   useAgentsDashboard,
 } from "./useAgentsDashboard";
 
-export const COLUMN_DOT_CLASS: Record<AgentColumn, string> = {
+const COLUMN_DOT_CLASS: Record<AgentColumn, string> = {
   needsYou: "bg-indigo-500 dark:bg-indigo-300/90",
   working: "bg-sky-500 dark:bg-sky-300/80",
   inProgress: "bg-in-progress",
@@ -34,16 +53,41 @@ export const COLUMN_DOT_CLASS: Record<AgentColumn, string> = {
   failed: "bg-red-500 dark:bg-red-300/90",
 };
 
-export function AgentsDashboardPage() {
+export function AgentsBoard() {
+  const open = useAgentsBoardStore((state) => state.open);
+  return open ? <OpenAgentsBoard /> : null;
+}
+
+function OpenAgentsBoard() {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
+  const router = useRouter();
+  const paneKey = useAgentsBoardStore((state) => state.paneKey);
+  const setPaneKey = useAgentsBoardStore((state) => state.setPaneKey);
+  const setOpen = useAgentsBoardStore((state) => state.setOpen);
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
-  const { threads, columns, groups, groupFilter, setGroupFilter } = useAgentsDashboard();
+  const {
+    threads,
+    columns,
+    projects: projectCounts,
+    projectFilter,
+    setProjectFilter,
+    groups,
+    groupFilter,
+    setGroupFilter,
+  } = useAgentsDashboard();
   const { settle, remove } = useAgentCardActions();
-  const projectTitleByKey = new Map(
-    projects.map((project) => [`${project.environmentId}:${project.id}`, project.title] as const),
+  const noProjectLabel = gt`No project`;
+  const projectTitleByKey = new Map<string, string>(
+    projects.map(
+      (project) =>
+        [
+          `${project.environmentId}:${project.id}`,
+          project.isScratch ? noProjectLabel : project.title,
+        ] as const,
+    ),
   );
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
@@ -62,10 +106,17 @@ export function AgentsDashboardPage() {
 
   const settleLabel = gt`Settle thread`;
   const deleteLabel = gt`Delete thread`;
+  const nextLabel = gt`Next thread that needs you (${{ shortcut: NEXT_ATTENTION_SHORTCUT_LABEL }})`;
+  const wholeBoardLabel = gt`Show the whole board`;
+  const closeLabel = gt`Close the board`;
+  const split = paneKey !== null;
+  // Empty columns give their room to the thread beside the board.
+  const shown = AGENT_COLUMNS.filter((column) => columns[column].length > 0);
 
   const renderEntry = (column: AgentColumn, entry: AgentEntry) => {
     const { thread } = entry;
     const target = scopeThreadRef(thread.environmentId, thread.id);
+    const threadKey = scopedThreadKey(target);
     const pill = resolveThreadStatusPill({
       thread: { ...thread, lastVisitedAt: entry.lastVisitedAt },
     });
@@ -73,23 +124,26 @@ export function AgentsDashboardPage() {
       thread.lineage.parentThreadId === null
         ? undefined
         : titleByThreadKey.get(`${thread.environmentId}:${thread.lineage.parentThreadId}`);
-    const place = [
-      projectTitleByKey.get(`${thread.environmentId}:${thread.projectId}`),
-      environments.length > 1 ? environmentLabelById.get(thread.environmentId) : undefined,
-    ].filter((part) => part !== undefined && part !== "");
+    const projectTitle = projectTitleByKey.get(agentProjectKey(thread));
+    const environmentLabel =
+      environments.length > 1 ? environmentLabelById.get(thread.environmentId) : undefined;
     return (
-      <li key={`${thread.environmentId}:${thread.id}`} className="group/agent relative">
+      <li key={threadKey} className="group/agent relative">
         <button
           type="button"
-          onClick={() =>
+          aria-current={paneKey === threadKey ? "true" : undefined}
+          onClick={() => {
+            // The route may already be on this thread, behind the whole board.
+            setPaneKey(threadKey);
             void navigate({
               to: "/$environmentId/$threadId",
               params: buildThreadRouteParams(target),
-              // The dashboard is a stop on the way to the thread, not a page to go back to.
-              replace: true,
-            })
-          }
-          className="flex w-full cursor-pointer flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-left transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring"
+            });
+          }}
+          className={cn(
+            "flex w-full cursor-pointer flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-left transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring",
+            paneKey === threadKey && "border-foreground/40 bg-accent/60",
+          )}
         >
           <span className="flex items-start gap-2">
             <span
@@ -112,7 +166,12 @@ export function AgentsDashboardPage() {
               />
             </span>
           </span>
-          {thread.group ? <GroupTag group={thread.group} /> : null}
+          {projectTitle || thread.group ? (
+            <span className="flex min-w-0 flex-wrap items-center gap-1">
+              {projectTitle ? <ProjectTag title={projectTitle} /> : null}
+              {thread.group ? <GroupTag group={thread.group} /> : null}
+            </span>
+          ) : null}
           {parentTitle ? (
             <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
               <CornerDownRightIcon aria-hidden className="size-3 shrink-0" />
@@ -138,8 +197,8 @@ export function AgentsDashboardPage() {
             >
               {pill ? m(pill.label) : fallbackStatus[column]}
             </span>
-            {place.length > 0 ? (
-              <span className="truncate text-muted-foreground">· {place.join(" · ")}</span>
+            {environmentLabel ? (
+              <span className="truncate text-muted-foreground">· {environmentLabel}</span>
             ) : null}
           </span>
         </button>
@@ -165,40 +224,97 @@ export function AgentsDashboardPage() {
   };
 
   return (
-    <AppRouteModal label={gt`Agents`}>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
-          <h1 className="min-w-0 flex-1 truncate text-sm font-medium">
-            <T>Agents</T>
-          </h1>
-          <AppRouteModalClose />
-        </header>
-        {groups.length > 0 ? (
-          <div
-            role="group"
-            aria-label={gt`Filter by group`}
-            className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-5 py-2.5"
-          >
-            <FilterChip
-              pressed={groupFilter === null}
-              onClick={() => setGroupFilter(null)}
-              label={gt({ context: "agents dashboard filter: every group" })`All`}
-            />
-            {groups.map(({ group, count }) => (
-              <FilterChip
-                key={group.id}
-                pressed={groupFilter === group.id}
-                onClick={() => setGroupFilter(groupFilter === group.id ? null : group.id)}
-                label={group.name}
-                count={count}
-                color={threadGroupColor(group)}
-              />
-            ))}
-          </div>
+    <section
+      aria-label={gt`Agents`}
+      className={cn(
+        "flex h-dvh min-w-0 flex-col bg-background",
+        // Beside a thread the board is as wide as its columns; alone it takes the main area
+        // and the thread stays mounted, hidden, behind it.
+        split ? "max-w-[55%] min-w-72 shrink-0 border-e max-md:hidden" : "flex-1 [&+main]:hidden",
+      )}
+    >
+      <header className="flex min-h-[52px] shrink-0 items-center gap-1 border-b ps-5 pe-2 [[data-state=collapsed]~&]:ps-14">
+        <h1 className="min-w-0 flex-1 truncate text-sm font-medium">
+          <T>Dashboard</T>
+        </h1>
+        <HeaderAction
+          label={nextLabel}
+          onClick={() => void openNextAttention(appAtomRegistry, router)}
+        >
+          <SkipForwardIcon />
+        </HeaderAction>
+        {split ? (
+          <HeaderAction label={wholeBoardLabel} onClick={() => setPaneKey(null)}>
+            <Maximize2Icon />
+          </HeaderAction>
         ) : null}
-        <ScrollArea className="min-h-0 flex-1" observeContent>
-          <div className="grid gap-x-4 gap-y-6 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            {AGENT_COLUMNS.map((column) => (
+        <HeaderAction label={closeLabel} onClick={() => setOpen(false)}>
+          <XIcon />
+        </HeaderAction>
+      </header>
+      {projectCounts.length > 1 || groups.length > 0 ? (
+        <div className="flex shrink-0 flex-col gap-1.5 border-b px-5 py-2.5">
+          {projectCounts.length > 1 ? (
+            <div
+              role="group"
+              aria-label={gt`Filter by project`}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <FilterChip
+                pressed={projectFilter === null}
+                onClick={() => setProjectFilter(null)}
+                label={gt({ context: "agents dashboard filter: every project" })`All projects`}
+              />
+              {projectCounts.map(({ key, count }) => (
+                <FilterChip
+                  key={key}
+                  pressed={projectFilter === key}
+                  onClick={() => setProjectFilter(projectFilter === key ? null : key)}
+                  label={projectTitleByKey.get(key) ?? noProjectLabel}
+                  count={count}
+                  icon={<FolderIcon aria-hidden className="size-3 shrink-0" />}
+                />
+              ))}
+            </div>
+          ) : null}
+          {groups.length > 0 ? (
+            <div
+              role="group"
+              aria-label={gt`Filter by group`}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <FilterChip
+                pressed={groupFilter === null}
+                onClick={() => setGroupFilter(null)}
+                label={gt({ context: "agents dashboard filter: every group" })`All groups`}
+              />
+              {groups.map(({ group, count }) => (
+                <FilterChip
+                  key={group.id}
+                  pressed={groupFilter === group.id}
+                  onClick={() => setGroupFilter(groupFilter === group.id ? null : group.id)}
+                  label={group.name}
+                  count={count}
+                  color={threadGroupColor(group)}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <ScrollArea className="min-h-0 flex-1" observeContent>
+        {shown.length === 0 ? (
+          <p className="p-8 text-center text-sm text-muted-foreground">
+            <T>No agents</T>
+          </p>
+        ) : (
+          <div
+            className={cn(
+              "grid gap-x-4 gap-y-6 p-5 sm:grid-flow-col",
+              split ? "sm:auto-cols-[16rem]" : "sm:auto-cols-[minmax(15rem,22rem)]",
+            )}
+          >
+            {shown.map((column) => (
               <section key={column} className="flex min-w-0 flex-col gap-2">
                 <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                   <span
@@ -208,25 +324,52 @@ export function AgentsDashboardPage() {
                   <span className="text-foreground">{columnLabel[column]}</span>
                   <span className="tabular-nums">{columns[column].length}</span>
                 </h2>
-                {columns[column].length === 0 ? (
-                  <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground/70">
-                    <T>No agents</T>
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-1.5">
-                    {columns[column].map((entry) => renderEntry(column, entry))}
-                  </ul>
-                )}
+                <ul className="flex flex-col gap-1.5">
+                  {columns[column].map((entry) => renderEntry(column, entry))}
+                </ul>
               </section>
             ))}
           </div>
-        </ScrollArea>
-      </div>
-    </AppRouteModal>
+        )}
+      </ScrollArea>
+    </section>
   );
 }
 
-export function CardAction(props: {
+function HeaderAction(props: {
+  readonly label: string;
+  readonly onClick: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          aria-label={props.label}
+          onClick={props.onClick}
+        />
+      }
+      label={props.label}
+      side="bottom"
+    >
+      {props.children}
+    </SharedTooltipTrigger>
+  );
+}
+
+function ProjectTag(props: { readonly title: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1 rounded-full border px-1.5 py-px text-2xs leading-4 text-muted-foreground">
+      <FolderIcon aria-hidden className="size-2.5 shrink-0" />
+      <span className="truncate">{props.title}</span>
+    </span>
+  );
+}
+
+function CardAction(props: {
   readonly label: string;
   readonly destructive?: boolean;
   readonly onClick: () => void;
@@ -255,7 +398,7 @@ export function CardAction(props: {
   );
 }
 
-export function GroupTag(props: { readonly group: ThreadGroup }) {
+function GroupTag(props: { readonly group: ThreadGroup }) {
   const color = threadGroupColor(props.group);
   return (
     <span className="flex min-w-0">
@@ -275,12 +418,13 @@ export function GroupTag(props: { readonly group: ThreadGroup }) {
   );
 }
 
-export function FilterChip(props: {
+function FilterChip(props: {
   readonly pressed: boolean;
   readonly onClick: () => void;
   readonly label: string;
   readonly count?: number;
   readonly color?: ProjectIconColor;
+  readonly icon?: ReactNode;
 }) {
   return (
     <button
@@ -294,6 +438,7 @@ export function FilterChip(props: {
           : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
       )}
     >
+      {props.icon}
       {props.color ? (
         <span
           aria-hidden
