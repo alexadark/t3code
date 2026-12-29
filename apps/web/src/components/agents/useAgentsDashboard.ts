@@ -104,6 +104,9 @@ export function useAgentCardActions() {
       if (inProgress) await setThreadInProgress(target, false);
       reportFailure(await settleThread(target), gt`Failed to settle thread`);
     },
+    setInProgress: async (target: ScopedThreadRef, inProgress: boolean) => {
+      reportFailure(await setThreadInProgress(target, inProgress), gt`Failed to update thread`);
+    },
     remove: async (target: ScopedThreadRef, title: string) => {
       reportFailure(await confirmAndDeleteThread(target, title), gt`Failed to delete thread`);
     },

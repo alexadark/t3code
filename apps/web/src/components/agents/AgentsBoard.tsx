@@ -6,6 +6,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,
+  CircleDotIcon,
   CornerDownRightIcon,
   FolderIcon,
   Maximize2Icon,
@@ -25,12 +26,14 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironmentIdentities } from "../../state/environments";
 import { useProjects } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { CircleDotFilledIcon } from "../Icons";
 import { resolveThreadStatusPill, resolveWorkingStartedAt } from "../Sidebar.logic";
 import { RelativeTimeLabel } from "../sidebar/SidebarThreadRow";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { AgentCardGroupMenu } from "./AgentCardGroupMenu";
 import {
   AGENTS_BOARD_MIN_WIDTH,
   AGENTS_THREAD_MIN_WIDTH,
@@ -83,7 +86,7 @@ function OpenAgentsBoard() {
     groupFilter,
     setGroupFilter,
   } = useAgentsDashboard();
-  const { settle, remove } = useAgentCardActions();
+  const { settle, remove, setInProgress } = useAgentCardActions();
   const noProjectLabel = gt`No project`;
   const projectTitleByKey = new Map<string, string>(
     projects.map(
@@ -111,6 +114,8 @@ function OpenAgentsBoard() {
 
   const settleLabel = gt`Settle thread`;
   const deleteLabel = gt`Delete thread`;
+  const markInProgressLabel = gt`Mark In progress`;
+  const removeInProgressLabel = gt`Remove In progress`;
   const nextLabel = gt`Next thread that needs you (${{ shortcut: NEXT_ATTENTION_SHORTCUT_LABEL }})`;
   const wholeBoardLabel = gt`Show the whole board`;
   const closeLabel = gt`Close the board`;
@@ -122,6 +127,7 @@ function OpenAgentsBoard() {
     const { thread } = entry;
     const target = scopeThreadRef(thread.environmentId, thread.id);
     const threadKey = scopedThreadKey(target);
+    const inProgress = isThreadInProgress(thread);
     const pill = resolveThreadStatusPill({
       thread: { ...thread, lastVisitedAt: entry.lastVisitedAt },
     });
@@ -207,12 +213,20 @@ function OpenAgentsBoard() {
             ) : null}
           </span>
         </button>
-        <span className="absolute end-1.5 bottom-1.5 flex gap-0.5 rounded-md bg-card opacity-0 transition-opacity group-focus-within/agent:opacity-100 group-hover/agent:opacity-100 pointer-coarse:opacity-100">
+        <span className="absolute end-1.5 bottom-1.5 flex gap-0.5 rounded-md bg-card opacity-0 transition-opacity group-focus-within/agent:opacity-100 group-hover/agent:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
+          <CardAction
+            label={inProgress ? removeInProgressLabel : markInProgressLabel}
+            onClick={() => void setInProgress(target, !inProgress)}
+          >
+            {inProgress ? (
+              <CircleDotFilledIcon className="size-3.5 text-in-progress" />
+            ) : (
+              <CircleDotIcon className="size-3.5" />
+            )}
+          </CardAction>
+          <AgentCardGroupMenu thread={thread} />
           {column === "working" ? null : (
-            <CardAction
-              label={settleLabel}
-              onClick={() => void settle(target, isThreadInProgress(thread))}
-            >
+            <CardAction label={settleLabel} onClick={() => void settle(target, inProgress)}>
               <CheckIcon className="size-3.5" />
             </CardAction>
           )}
