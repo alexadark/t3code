@@ -23,6 +23,8 @@ All fork work lives on the `custom` branch, one small commit per feature (`git l
 ### Agents dashboard
 
 - **Agents** dashboard: the grid icon in the row of icons at the bottom of the sidebar, between Pull requests and Usage (Issues is removed from that row) (or **Open agents dashboard** in the command palette). It groups threads into Needs you, Working, In progress (orange dot), Finished and Failed. Cards show the thread's group as a colored tag; the chips at the top filter by group. Click to open a thread; hover a card to settle (✓) or delete it.
+- **Projects | Dashboard** switch at the top of the sidebar: Dashboard shows the same threads by state in the sidebar itself, so the list stays visible beside the open thread. The count on the switch is the number of threads in Needs you; the app badge shows it too. The group filter is shared with the full dashboard and remembered.
+- **Next** (the ⏭ button beside the switch, or `Cmd+E`): opens the next thread that waits for you, Needs you first, then finished runs not opened yet.
 - **Working only** button in the sidebar header lists only threads at work; its badge counts them.
 
 ### Voice mode

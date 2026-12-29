@@ -1,5 +1,6 @@
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { isThreadInProgress } from "@t3tools/contracts";
+import { type ThreadGroup, isThreadInProgress } from "@t3tools/contracts";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   hasUnseenCompletion,
@@ -83,4 +84,53 @@ export function groupAgents(
     columns[column].sort((a, b) => b.sortAt.localeCompare(a.sortAt));
   }
   return columns;
+}
+
+export type AgentColumns = Record<AgentColumn, AgentEntry[]>;
+
+export function filterAgentColumns(columns: AgentColumns, groupId: string | null): AgentColumns {
+  if (groupId === null) return columns;
+  return Object.fromEntries(
+    AGENT_COLUMNS.map((column) => [
+      column,
+      columns[column].filter((entry) => entry.thread.group?.id === groupId),
+    ]),
+  ) as AgentColumns;
+}
+
+export function dashboardGroups(columns: AgentColumns) {
+  const byId = new Map<string, { group: ThreadGroup; count: number }>();
+  for (const column of AGENT_COLUMNS) {
+    for (const { thread } of columns[column]) {
+      if (!thread.group) continue;
+      const known = byId.get(thread.group.id);
+      if (known) {
+        known.count += 1;
+        // One member may carry the icon the others lack.
+        if (!known.group.icon && thread.group.icon) known.group = thread.group;
+      } else {
+        byId.set(thread.group.id, { group: thread.group, count: 1 });
+      }
+    }
+  }
+  return [...byId.values()].toSorted(
+    (a, b) => b.count - a.count || a.group.name.localeCompare(b.group.name),
+  );
+}
+
+/** What "Next" walks through: agents waiting for the user, then results not opened yet. */
+export function attentionQueue(columns: AgentColumns): AgentEntry[] {
+  return [...columns.needsYou, ...columns.done.filter((entry) => entry.unseen)];
+}
+
+/** The entry after the open thread, wrapping around; null when nothing else waits. */
+export function nextAttentionEntry(
+  queue: readonly AgentEntry[],
+  openThreadKey: string | null,
+): AgentEntry | null {
+  const keyOf = (entry: AgentEntry) =>
+    scopedThreadKey(scopeThreadRef(entry.thread.environmentId, entry.thread.id));
+  const index = queue.findIndex((entry) => keyOf(entry) === openThreadKey);
+  const next = queue[(index + 1) % queue.length];
+  return next === undefined || keyOf(next) === openThreadKey ? null : next;
 }

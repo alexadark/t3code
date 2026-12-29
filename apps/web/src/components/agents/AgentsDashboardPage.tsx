@@ -1,23 +1,10 @@
-import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import {
-  type AtomCommandResult,
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import {
-  type ProjectIconColor,
-  type ScopedThreadRef,
-  type ThreadGroup,
-  isThreadInProgress,
-} from "@t3tools/contracts";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { type ProjectIconColor, type ThreadGroup, isThreadInProgress } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CornerDownRightIcon, Trash2Icon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
-import { useNowMinute } from "../../hooks/useNowMinute";
-import { useThreadActions } from "../../hooks/useThreadActions";
 import { cn } from "../../lib/utils";
 import {
   projectIconColorClassName,
@@ -25,27 +12,21 @@ import {
   threadGroupColor,
 } from "../../projectIconColors";
 import { useEnvironmentIdentities } from "../../state/environments";
-import { useProjects, useQuietThreadShells } from "../../state/entities";
+import { useProjects } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { useUiStateStore } from "../../uiStateStore";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
-import {
-  resolveThreadLastVisitedAt,
-  resolveThreadStatusPill,
-  resolveWorkingStartedAt,
-} from "../Sidebar.logic";
+import { resolveThreadStatusPill, resolveWorkingStartedAt } from "../Sidebar.logic";
 import { RelativeTimeLabel } from "../sidebar/SidebarThreadRow";
 import { ScrollArea } from "../ui/scroll-area";
-import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { AGENT_COLUMNS, type AgentColumn, type AgentEntry } from "./agentsDashboard.logic";
 import {
-  AGENT_COLUMNS,
-  groupAgents,
-  type AgentColumn,
-  type AgentEntry,
-} from "./agentsDashboard.logic";
+  useAgentCardActions,
+  useAgentColumnLabels,
+  useAgentsDashboard,
+} from "./useAgentsDashboard";
 
-const COLUMN_DOT_CLASS: Record<AgentColumn, string> = {
+export const COLUMN_DOT_CLASS: Record<AgentColumn, string> = {
   needsYou: "bg-indigo-500 dark:bg-indigo-300/90",
   working: "bg-sky-500 dark:bg-sky-300/80",
   inProgress: "bg-in-progress",
@@ -57,60 +38,10 @@ export function AgentsDashboardPage() {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
-  const threads = useQuietThreadShells();
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
-  const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
-  const nowMinute = useNowMinute();
-  const { settleThread, setThreadInProgress, confirmAndDeleteThread } = useThreadActions();
-
-  const reportFailure = (result: AtomCommandResult<unknown, unknown>, title: string) => {
-    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-    const error = squashAtomCommandFailure(result);
-    toastManager.add(
-      stackedThreadToast({
-        type: "error",
-        title,
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`An error occurred.`,
-      }),
-    );
-  };
-  // Settling clears the In progress marker too, as the Focus Done box does.
-  const settle = async (target: ScopedThreadRef, inProgress: boolean) => {
-    if (inProgress) await setThreadInProgress(target, false);
-    reportFailure(await settleThread(target), gt`Failed to settle thread`);
-  };
-  const remove = async (target: ScopedThreadRef, title: string) => {
-    reportFailure(await confirmAndDeleteThread(target, title), gt`Failed to delete thread`);
-  };
-
-  const [groupFilterRaw, setGroupFilter] = useState<string | null>(null);
-  const allColumns = groupAgents(
-    threads,
-    (thread) =>
-      resolveThreadLastVisitedAt(
-        thread.lastVisitedAt,
-        localVisits[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
-      ),
-    Date.parse(`${nowMinute}:00.000Z`),
-  );
-  const groups = dashboardGroups(allColumns);
-  // A filter on a group that left the dashboard falls back to everything.
-  const groupFilter = groups.some((entry) => entry.group.id === groupFilterRaw)
-    ? groupFilterRaw
-    : null;
-  const columns =
-    groupFilter === null
-      ? allColumns
-      : (Object.fromEntries(
-          AGENT_COLUMNS.map((column) => [
-            column,
-            allColumns[column].filter((entry) => entry.thread.group?.id === groupFilter),
-          ]),
-        ) as typeof allColumns);
+  const { threads, columns, groups, groupFilter, setGroupFilter } = useAgentsDashboard();
+  const { settle, remove } = useAgentCardActions();
   const projectTitleByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project.title] as const),
   );
@@ -120,15 +51,7 @@ export function AgentsDashboardPage() {
   const titleByThreadKey = new Map(
     threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread.title] as const),
   );
-  const columnLabel: Record<AgentColumn, string> = {
-    needsYou: gt({ context: "agents dashboard column: agents waiting for the user" })`Needs you`,
-    working: gt({ context: "agents dashboard column" })`Working`,
-    inProgress: gt({
-      context: "agents dashboard column: threads the user keeps to work on next",
-    })`In progress`,
-    done: gt({ context: "agents dashboard column: agents that finished" })`Finished`,
-    failed: gt({ context: "agents dashboard column" })`Failed`,
-  };
+  const columnLabel = useAgentColumnLabels();
   const fallbackStatus: Record<AgentColumn, string> = {
     needsYou: columnLabel.needsYou,
     working: columnLabel.working,
@@ -303,7 +226,7 @@ export function AgentsDashboardPage() {
   );
 }
 
-function CardAction(props: {
+export function CardAction(props: {
   readonly label: string;
   readonly destructive?: boolean;
   readonly onClick: () => void;
@@ -332,7 +255,7 @@ function CardAction(props: {
   );
 }
 
-function GroupTag(props: { readonly group: ThreadGroup }) {
+export function GroupTag(props: { readonly group: ThreadGroup }) {
   const color = threadGroupColor(props.group);
   return (
     <span className="flex min-w-0">
@@ -352,27 +275,7 @@ function GroupTag(props: { readonly group: ThreadGroup }) {
   );
 }
 
-function dashboardGroups(columns: Record<AgentColumn, AgentEntry[]>) {
-  const byId = new Map<string, { group: ThreadGroup; count: number }>();
-  for (const column of AGENT_COLUMNS) {
-    for (const { thread } of columns[column]) {
-      if (!thread.group) continue;
-      const known = byId.get(thread.group.id);
-      if (known) {
-        known.count += 1;
-        // One member may carry the icon the others lack.
-        if (!known.group.icon && thread.group.icon) known.group = thread.group;
-      } else {
-        byId.set(thread.group.id, { group: thread.group, count: 1 });
-      }
-    }
-  }
-  return [...byId.values()].toSorted(
-    (a, b) => b.count - a.count || a.group.name.localeCompare(b.group.name),
-  );
-}
-
-function FilterChip(props: {
+export function FilterChip(props: {
   readonly pressed: boolean;
   readonly onClick: () => void;
   readonly label: string;

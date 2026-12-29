@@ -39,7 +39,24 @@ export function threadNotificationTag(environmentId: EnvironmentId, threadId: Th
 let originalFavicon: HTMLLinkElement | undefined;
 let badgeFavicon: HTMLLinkElement | undefined;
 
+let notificationBadgeCount = 0;
+let forkAttentionCount = 0;
+
 export function setNotificationBadge(count: number) {
+  notificationBadgeCount = count;
+  applyBadge(Math.max(count, forkAttentionCount));
+}
+
+/** Fork: threads waiting for the user keep the badge up, whatever notifications are pending. */
+export function setForkAttentionCount(count: number) {
+  if (count === forkAttentionCount) return;
+  forkAttentionCount = count;
+  applyBadge(Math.max(notificationBadgeCount, count));
+  // The iPhone home-screen app has no bridge and no favicon.
+  if ("setAppBadge" in navigator) void navigator.setAppBadge(count).catch(() => undefined);
+}
+
+function applyBadge(count: number) {
   const bridge = window.desktopBridge;
   let image: string | null = null;
   if (count > 0 && (!bridge || bridge.getClientPlatform() === "win32")) {
