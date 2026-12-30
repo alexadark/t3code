@@ -1,6 +1,9 @@
 // Fork customization: horizontal tabs for open threads, and the split view beside the current one.
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import {
+  type EnvironmentThreadShell,
+  threadRuntimeIsActive,
+} from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
@@ -9,25 +12,38 @@ import { Columns2Icon, XIcon } from "lucide-react";
 import { type MouseEvent, useEffect } from "react";
 
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
 import { useRightPanelStore } from "../../rightPanelStore";
-import { useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadShells } from "../../state/entities";
 import { textDirection } from "../../textDirection";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { isFocusThread } from "../focus/forkFocus.logic";
+import { threadTabKey, threadTabsFor } from "./threadTabs.logic";
 import { useThreadTabsStore } from "./threadTabsStore";
 
 export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef }) {
   const activeKey = scopedThreadKey(activeRef);
-  const keys = useThreadTabsStore((state) => state.keys);
-  const setKeys = useThreadTabsStore((state) => state.setKeys);
-  const add = useThreadTabsStore((state) => state.add);
+  const threads = useQuietThreadShells();
+  const closed = useThreadTabsStore((state) => state.closed);
+  const closeTabs = useThreadTabsStore((state) => state.close);
+  const reopen = useThreadTabsStore((state) => state.reopen);
   const sharedPanelWidth = useClientSettings((settings) => settings.sharedPanelWidth);
   const navigate = useNavigate();
+  const nowMinute = useNowMinute();
+  // Focus has its own pinned row.
+  const tabs = threadTabsFor(
+    threads.filter((thread) => !isFocusThread(thread)),
+    activeKey,
+    new Set(closed),
+    `${nowMinute}:00.000Z`,
+  );
+  const keys = tabs.map(threadTabKey);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records the thread the router shows in the persisted tab list
-  useEffect(() => add(activeKey), [activeKey, add]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a thread the router shows gets its closed tab back in persisted storage
+  useEffect(() => reopen(activeKey), [activeKey, reopen]);
 
   const open = (key: string) => {
     const ref = parseScopedThreadKey(key);
@@ -36,13 +52,13 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
   };
 
   const close = (key: string) => {
-    const index = keys.indexOf(key);
-    const rest = keys.filter((other) => other !== key);
-    setKeys(rest);
-    if (key !== activeKey) return;
-    const next = rest[index] ?? rest[index - 1];
-    if (next === undefined) void navigate({ to: "/" });
-    else open(next);
+    if (key === activeKey) {
+      const index = keys.indexOf(key);
+      const next = keys[index + 1] ?? keys[index - 1];
+      if (next === undefined) void navigate({ to: "/" });
+      else open(next);
+    }
+    closeTabs([key]);
   };
 
   const split = (ref: ScopedThreadRef, origin: HTMLElement) => {
@@ -65,15 +81,17 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
       // Above the timeline minimap, which reaches up under the header.
       className="relative z-50 flex h-8 shrink-0 items-stretch overflow-x-auto border-b border-border/60 bg-background px-2"
     >
-      {keys.map((key) => (
+      {tabs.map((thread, index) => (
         <ThreadTab
-          key={key}
-          tabKey={key}
+          key={keys[index]}
+          tabKey={keys[index]!}
+          shell={thread}
           activeRef={activeRef}
-          onOpen={() => open(key)}
-          onClose={() => close(key)}
+          onOpen={() => open(keys[index]!)}
+          onClose={() => close(keys[index]!)}
           onCloseOthers={() => {
-            setKeys([key]);
+            const key = keys[index]!;
+            closeTabs(keys.filter((other) => other !== key));
             if (key !== activeKey) open(key);
           }}
           onSplit={split}
@@ -85,6 +103,7 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
 
 function ThreadTab(props: {
   readonly tabKey: string;
+  readonly shell: EnvironmentThreadShell;
   readonly activeRef: ScopedThreadRef;
   readonly onOpen: () => void;
   readonly onClose: () => void;
@@ -93,9 +112,8 @@ function ThreadTab(props: {
 }) {
   const gt = useGT();
   const ref = parseScopedThreadKey(props.tabKey);
-  const shell = useQuietThreadShell(ref);
-  // Not listed yet, or deleted: the tab comes back once the thread does.
-  if (ref === null || shell === null || shell.deletedAt != null) return null;
+  const { shell } = props;
+  if (ref === null) return null;
   const active = props.tabKey === scopedThreadKey(props.activeRef);
   // The panel shows threads of its own environment only.
   const canSplit = !active && ref.environmentId === props.activeRef.environmentId;

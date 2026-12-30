@@ -47,7 +47,7 @@ All fork work lives on the `custom` branch, one small commit per feature (`git l
 
 ### Thread tabs and split view
 
-- Threads you open stay as tabs under the header, up to 20. ✕ or middle-click closes one; right-click also offers **Close other tabs**.
+- Tabs under the header list the open thread's group, or its whole project when it has no group: unsettled, unsnoozed threads, oldest first. ✕ or middle-click hides one until you open the thread again; right-click also offers **Close other tabs**.
 - Hover another tab and click the columns icon (or right-click, **Open in split view**) to show it beside the current thread, half and half. Drag the divider to resize; ✕ on the side tab closes it. Both threads must be on the same machine.
 
 ### Composer and threads
