@@ -22221,6 +22221,9 @@
     ["version"],
     " novamente pelo botão de atualização."
   ],
+  "b00b84fd46d9ecba": "Abrir em tela dividida",
+  "fde4e843d123ffe2": "Fechar aba",
+  "5cd8bf7293ce509b": "Fechar outras abas",
   "9e415f0ae5ad30e1": "Atualização do provedor interrompida",
   "aed147971ae54e39": "Falha ao copiar",
   "6f1987ad33d55517": ["Saturação e brilho de ", ["label"]],

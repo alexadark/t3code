@@ -22312,6 +22312,9 @@
     ["version"],
     " depuis le bouton de mise à jour."
   ],
+  "b00b84fd46d9ecba": "Ouvrir en vue scindée",
+  "fde4e843d123ffe2": "Fermer l’onglet",
+  "5cd8bf7293ce509b": "Fermer les autres onglets",
   "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],

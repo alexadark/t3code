@@ -22190,6 +22190,9 @@
     ["version"],
     " desde el botón de actualizar."
   ],
+  "b00b84fd46d9ecba": "Abrir en vista dividida",
+  "fde4e843d123ffe2": "Cerrar pestaña",
+  "5cd8bf7293ce509b": "Cerrar las demás pestañas",
   "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
   "aed147971ae54e39": "No se pudo copiar",
   "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],

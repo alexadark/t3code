@@ -45,6 +45,11 @@ All fork work lives on the `custom` branch, one small commit per feature (`git l
 - Thread titles follow the conversation as it moves on.
 - Global thread spacing setting.
 
+### Thread tabs and split view
+
+- Threads you open stay as tabs under the header, up to 20. ✕ or middle-click closes one; right-click also offers **Close other tabs**.
+- Hover another tab and click the columns icon (or right-click, **Open in split view**) to show it beside the current thread, half and half. Drag the divider to resize; ✕ on the side tab closes it. Both threads must be on the same machine.
+
 ### Composer and threads
 
 - Context usage under the model name, measured against the auto-compact threshold when one is set.

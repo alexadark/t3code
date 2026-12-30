@@ -21920,6 +21920,9 @@
     ["version"],
     " again from the update button."
   ],
+  "b00b84fd46d9ecba": "Open in split view",
+  "fde4e843d123ffe2": "Close tab",
+  "5cd8bf7293ce509b": "Close other tabs",
   "9e415f0ae5ad30e1": "Provider update interrupted",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
