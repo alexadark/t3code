@@ -6,6 +6,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import {
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   ProviderDriverKind,
+  ProviderInstanceId,
   ScheduledTaskId,
   type EnvironmentId,
   type ModelSelection,
@@ -42,20 +43,20 @@ const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
 // The sidebar row and the command palette can both open Focus; only one may create it.
 let pendingOpen: Promise<void> | null = null;
 
-const OPENCODE_DRIVER = ProviderDriverKind.make("opencode");
+const COMMANDCODE_INSTANCE_ID = ProviderInstanceId.make("commandcode");
 // One task per server: saving it again with this id updates it in place.
 const FOCUS_TASK_ID = ScheduledTaskId.make("fork-focus");
 const taskSavedFor = new Set<string>();
 
-/** DeepSeek Flash through OpenCode when it is there, else Claude Haiku. */
+/** DeepSeek V4.1 Flash through Command Code when it is there, else Claude Haiku. */
 function briefModelSelection(environmentId: EnvironmentId): ModelSelection | null {
   const usable = (readEnvironmentProviders(environmentId) ?? []).filter(
     (provider) => provider.enabled && provider.installed,
   );
   for (const provider of usable) {
-    if (provider.driver !== OPENCODE_DRIVER) continue;
+    if (provider.instanceId !== COMMANDCODE_INSTANCE_ID) continue;
     const flash =
-      provider.models.find((entry) => entry.slug === "venice/deepseek-v4-1-flash") ??
+      provider.models.find((entry) => entry.slug === "deepseek/deepseek-v4.1-flash") ??
       provider.models.find(
         (entry) => entry.slug.includes("deepseek") && entry.slug.includes("flash"),
       );
