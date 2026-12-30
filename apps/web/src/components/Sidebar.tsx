@@ -203,6 +203,7 @@ import {
   threadActionRequiresOperate,
 } from "./threadActionMenu.logic";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
+import { useThreadTabsStore } from "./threadTabs/threadTabsStore";
 import { popOutThread } from "../threadPopoutActions";
 import {
   applySidebarThreadDrop,
@@ -4465,7 +4466,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             for (const member of outline.members)
                               attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));
                           }}
-                          onToggle={() => toggleGroup(outline.collapseKey)}
+                          onToggle={() => {
+                            toggleGroup(outline.collapseKey);
+                            useThreadTabsStore
+                              .getState()
+                              .setScope({ kind: "group", groupId: outline.group.id });
+                          }}
                           onSettle={() => {
                             if (!checkThreadOperations(outline.members, true, messages)) return;
                             if (outline.section === "settled") {
@@ -4552,7 +4558,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               onDragProject={manualProjectOrder ? setDraggedProjectKey : undefined}
                               draggedProject={draggedProject}
                               onDropProject={dropProject}
-                              onToggle={toggleProjectFolder}
+                              onToggle={(project) => {
+                                toggleProjectFolder(project);
+                                useThreadTabsStore.getState().setScope({
+                                  kind: "project",
+                                  projects: project.memberProjectRefs,
+                                });
+                              }}
                               onNewThread={startThreadInProjectFolder}
                               onContextMenu={handleProjectFolderContextMenu}
                             />,

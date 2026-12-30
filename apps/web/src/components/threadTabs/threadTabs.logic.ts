@@ -4,29 +4,48 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 
+import type { ThreadTabsScope } from "./threadTabsStore";
+
 export const threadTabKey = (thread: EnvironmentThreadShell) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 
+/** The open thread's group when it has one, else its project. */
+export function threadTabsScopeOf(thread: EnvironmentThreadShell): ThreadTabsScope {
+  return thread.group
+    ? { kind: "group", groupId: thread.group.id }
+    : {
+        kind: "project",
+        projects: [{ environmentId: thread.environmentId, projectId: thread.projectId }],
+      };
+}
+
+export function inThreadTabsScope(thread: EnvironmentThreadShell, scope: ThreadTabsScope): boolean {
+  return scope.kind === "group"
+    ? thread.group?.id === scope.groupId
+    : scope.projects.some(
+        (project) =>
+          project.environmentId === thread.environmentId && project.projectId === thread.projectId,
+      );
+}
+
 /**
- * The open thread's group when it has one, else its project: the live threads of either, oldest
- * first so a tab keeps its place. The open thread is always listed.
+ * The live threads of the scope a sidebar click chose, else of the open thread's group or project,
+ * oldest first so a tab keeps its place. The open thread is listed when it is in that scope.
  */
 export function threadTabsFor(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   activeKey: string,
+  chosenScope: ThreadTabsScope | null,
   closed: ReadonlySet<string>,
   now: string,
 ): EnvironmentThreadShell[] {
   const active = threads.find((thread) => threadTabKey(thread) === activeKey);
-  if (active === undefined) return [];
-  const groupId = active.group?.id;
+  const scope = chosenScope ?? (active === undefined ? null : threadTabsScopeOf(active));
+  if (scope === null) return [];
   return threads
     .filter((thread) => {
-      const sameScope =
-        groupId === undefined
-          ? thread.environmentId === active.environmentId && thread.projectId === active.projectId
-          : thread.group?.id === groupId;
-      if (threadTabKey(thread) === activeKey) return true;
+      const sameScope = inThreadTabsScope(thread, scope);
+      if (threadTabKey(thread) === activeKey) return sameScope;
       if (!sameScope || closed.has(threadTabKey(thread))) return false;
       if (thread.archivedAt !== null || thread.deletedAt != null) return false;
       if (thread.lineage.sideChat === true) return false;

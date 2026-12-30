@@ -30,6 +30,7 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
   const closed = useThreadTabsStore((state) => state.closed);
   const closeTabs = useThreadTabsStore((state) => state.close);
   const reopen = useThreadTabsStore((state) => state.reopen);
+  const scope = useThreadTabsStore((state) => state.scope);
   const sharedPanelWidth = useClientSettings((settings) => settings.sharedPanelWidth);
   const navigate = useNavigate();
   const nowMinute = useNowMinute();
@@ -37,13 +38,19 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
   const tabs = threadTabsFor(
     threads.filter((thread) => !isFocusThread(thread)),
     activeKey,
+    scope,
     new Set(closed),
     `${nowMinute}:00.000Z`,
   );
   const keys = tabs.map(threadTabKey);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a thread the router shows gets its closed tab back in persisted storage
-  useEffect(() => reopen(activeKey), [activeKey, reopen]);
+  useEffect(() => {
+    reopen(activeKey);
+    // A thread opened from anywhere but a tab brings back its own group or project.
+    const store = useThreadTabsStore.getState();
+    if (store.keepScopeFor !== activeKey) store.setScope(null);
+  }, [activeKey, reopen]);
 
   const open = (key: string) => {
     const ref = parseScopedThreadKey(key);
@@ -87,7 +94,10 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
           tabKey={keys[index]!}
           shell={thread}
           activeRef={activeRef}
-          onOpen={() => open(keys[index]!)}
+          onOpen={() => {
+            useThreadTabsStore.getState().keepScopeOnOpen(keys[index]!);
+            open(keys[index]!);
+          }}
           onClose={() => close(keys[index]!)}
           onCloseOthers={() => {
             const key = keys[index]!;
