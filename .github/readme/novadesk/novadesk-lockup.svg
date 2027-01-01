@@ -15,5 +15,5 @@
     <rect x="346" y="390" width="20" height="50" rx="8" fill="#0d9488"/>
   </g>
   <text x="300" y="172" font-family="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif" font-size="128" font-weight="700" letter-spacing="-3" fill="url(#word)">novadesk</text>
-  <text x="306" y="226" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="26" letter-spacing="4" fill="#14b8a6">ALL YOUR AGENTS, ONE DESK</text>
+  <text x="306" y="226" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="26" letter-spacing="4" fill="#14b8a6">ALL YOUR AI THREADS, ONE DESK</text>
 </svg>

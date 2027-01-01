@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="./readme/novadesk/novadesk-lockup.svg" width="520" alt="Novadesk: all your agents, one desk" />
+  <img src="./readme/novadesk/novadesk-lockup.svg" width="520" alt="Novadesk: all your AI threads, one desk" />
 </p>
 
 # Novadesk
 
-**An unofficial fork of T3 Code for running many agents at once.**
+**An unofficial fork of T3 Code for running many AI threads at once.**
 
 ```text
                                                                 ✦
@@ -15,7 +15,7 @@
 ██║╚██╗██║██║   ██║╚██╗ ██╔╝██╔══██║██║  ██║██╔══╝  ╚════██║██╔═██╗
 ██║ ╚████║╚██████╔╝ ╚████╔╝ ██║  ██║██████╔╝███████╗███████║██║  ██╗
 ╚═╝  ╚═══╝ ╚═════╝   ╚═══╝  ╚═╝  ╚═╝╚═════╝ ╚══════╝╚══════╝╚═╝  ╚═╝
-  all your agents, one desk
+  all your AI threads, one desk
 ```
 
 Novadesk is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code). It adds a layer for people who keep a lot of agent threads going at the same time: an agents dashboard, a Focus brief of recent work, thread tabs with split view, thread groups in the sidebar and spoken replies.
