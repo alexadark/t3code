@@ -30,6 +30,7 @@ Only the **web frontend** changes. You keep the official desktop app and server,
 
 - [What Novadesk adds](#what-novadesk-adds)
 - [Install](#install)
+  - [On your phone, as a home-screen app](#on-your-phone-as-a-home-screen-app)
 - [Update to a new T3 Code release](#update-to-a-new-t3-code-release)
 - [Make it yours](#make-it-yours)
 
@@ -119,6 +120,19 @@ You need the official T3 Code desktop app and [Vite+](../docs/operations/00_deve
 The frontend must match the version of your desktop app and server. If this branch is on another release than your app, rebase it first (next section). Live editing and Tailscale setups are covered upstream in [custom-frontends.md](../docs/user/custom-frontends.md).
 
 > **Only run code you trust.** A custom frontend runs with your desktop permissions: it can read your conversations and run commands on connected environments.
+
+### On your phone, as a home-screen app
+
+Novadesk also runs on iPhone and Android as a web app (PWA) installed on the home screen, with the dashboard, Focus brief and voice mode.
+
+The custom frontend setting above only changes the desktop window. For a phone, the T3 Code server itself has to serve the fork's UI:
+
+1. **Serve the build from your server.** The server serves the `client` folder next to its binary (`~/.t3code/runtime/versions/<version>/client`). Keep a copy of the original, then copy `apps/web/dist` over it. No restart needed. [`fork/server-ui.sh`](../fork/server-ui.sh) does this and `fork/server-ui.sh restore` puts the official UI back.
+2. **Give it an HTTPS address.** Safari only allows the microphone and home-screen install on HTTPS. With Tailscale, `tailscale serve --bg --https=8444 http://127.0.0.1:3774` gives the server a private address on your tailnet (use Serve, never Funnel).
+3. **Pair the phone.** Run `t3 pair` on the server, replace the link's origin with your HTTPS address, and open it on the phone.
+4. **Add it to the home screen.** iPhone: Safari → Share → **Add to Home Screen**. Android: Chrome menu → **Install app**.
+
+A server update brings back the official UI, so copy the build again after each update (`fork/sync.sh` does it as one of its steps).
 
 ## Update to a new T3 Code release
 
