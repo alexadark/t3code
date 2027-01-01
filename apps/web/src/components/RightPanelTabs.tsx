@@ -1731,8 +1731,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       {...(props.widthStorageKey !== undefined ? { widthStorageKey: props.widthStorageKey } : {})}
       {...(props.defaultWidth !== undefined ? { defaultWidth: props.defaultWidth } : {})}
       {...(props.inlineSize ? { inlineSize: props.inlineSize } : {})}
-      // Fork: a thread's chat reflowing beside a moving panel edge judders, so it snaps.
-      animateWidth={focusedSurface?.kind !== "thread"}
+      // Fork: the chat reflowing beside a moving panel edge judders, so the panel snaps.
+      animateWidth={false}
       onMouseDown={preventThumbButtonFocus}
       onMouseUp={(event) =>
         takeThumbButtonNavigation(
