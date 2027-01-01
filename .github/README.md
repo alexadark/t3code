@@ -66,7 +66,7 @@ The screenshots use demo projects and the free `Replay (dev)` provider.
 - Lines that start with a thread link have a **Done** box. Checking it settles the thread; unchecking reopens it.
 - Runs on DeepSeek V4.1 Flash through a Command Code provider (instance id `commandcode`) when one is set up, otherwise Claude Haiku. The refresh button runs it right away.
 - Ask follow-up questions in the Focus thread with the normal composer.
-- The prompt is written for its author (French headings, first name). Edit `FOCUS_BRIEF_PROMPT` in [`forkFocus.logic.ts`](../apps/web/src/components/focus/forkFocus.logic.ts) to make it yours.
+- The brief is written in the language you use in your threads. Edit `FOCUS_BRIEF_PROMPT` in [`forkFocus.logic.ts`](../apps/web/src/components/focus/forkFocus.logic.ts) to make it yours.
 
 ### Thread tabs and split view
 
