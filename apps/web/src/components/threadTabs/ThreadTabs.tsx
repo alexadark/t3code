@@ -16,11 +16,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
-import {
-  isRightPanelOpen,
-  selectThreadRightPanelState,
-  useRightPanelStore,
-} from "../../rightPanelStore";
+import { isRightPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { useQuietThreadShells } from "../../state/entities";
 import { textDirection } from "../../textDirection";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -37,12 +33,6 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
   const reopen = useThreadTabsStore((state) => state.reopen);
   const scope = useThreadTabsStore((state) => state.scope);
   const sharedPanelWidth = useClientSettings((settings) => settings.sharedPanelWidth);
-  // The thread shown in the split, if any.
-  const splitThreadId = useRightPanelStore((state) => {
-    const panel = selectThreadRightPanelState(state.byThreadKey, activeRef);
-    const surface = panel.surfaces.find((entry) => entry.id === panel.activeSurfaceId);
-    return panel.isOpen && surface?.kind === "thread" ? surface.threadId : null;
-  });
   const navigate = useNavigate();
   const nowMinute = useNowMinute();
   // Focus has its own pinned row.
@@ -95,12 +85,6 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
     useRightPanelStore.getState().openThread(activeRef, ref.threadId);
   };
 
-  const toggleSplit = (ref: ScopedThreadRef, origin: HTMLElement, fraction: number | "keep") => {
-    if (ref.threadId === splitThreadId) {
-      useRightPanelStore.getState().closeSurface(activeRef, `thread:${ref.threadId}`);
-    } else split(ref, origin, fraction);
-  };
-
   return (
     <div
       role="tablist"
@@ -123,9 +107,7 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
             closeTabs(keys.filter((other) => other !== key));
             if (key !== activeKey) open(key);
           }}
-          inSplit={parseScopedThreadKey(keys[index]!)?.threadId === splitThreadId}
           onSplit={split}
-          onToggleSplit={toggleSplit}
         />
       ))}
     </div>
@@ -139,13 +121,7 @@ function ThreadTab(props: {
   readonly onOpen: () => void;
   readonly onClose: () => void;
   readonly onCloseOthers: () => void;
-  readonly inSplit: boolean;
   readonly onSplit: (ref: ScopedThreadRef, origin: HTMLElement, fraction: number | "keep") => void;
-  readonly onToggleSplit: (
-    ref: ScopedThreadRef,
-    origin: HTMLElement,
-    fraction: number | "keep",
-  ) => void;
 }) {
   const gt = useGT();
   const ref = parseScopedThreadKey(props.tabKey);
@@ -220,24 +196,16 @@ function ThreadTab(props: {
           render={
             <button
               type="button"
-              aria-label={props.inSplit ? gt`Close split view` : gt`Open in split view`}
-              aria-pressed={props.inSplit}
-              className={cn(
-                "shrink-0 focus-visible:opacity-100",
-                props.inSplit ? "text-foreground" : "opacity-0 group-hover:opacity-100",
-              )}
+              aria-label={gt`Open in split view`}
+              className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               onClick={(event) =>
-                props.onToggleSplit(ref, event.currentTarget, event.altKey ? 1 / 4 : "keep")
+                props.onSplit(ref, event.currentTarget, event.altKey ? 1 / 4 : "keep")
               }
             >
               <Columns2Icon className="size-3" />
             </button>
           }
-          label={
-            props.inSplit
-              ? gt`Close split view`
-              : gt`Open in split view. Option-click for a quarter width.`
-          }
+          label={gt`Split view. Option-click for a quarter width.`}
           side="bottom"
         />
       ) : null}

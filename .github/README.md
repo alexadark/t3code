@@ -56,7 +56,7 @@ The screenshots use demo projects and the free `Replay (dev)` provider.
 - Tabs under the header list the open thread's group, or its whole project when it has no group: unsettled and unsnoozed threads, oldest first.
 - Clicking a group or project in the sidebar shows its threads as tabs.
 - ✕ or middle-click hides a tab until you open that thread again. Right-click for **Close other tabs**.
-- Hover another tab and click the columns icon (or right-click, **Open in split view**) to show it beside the current thread: half width, or the width you left if a split is already open. Click the icon again to close the split; it stays lit while that thread is beside you. Option-click the icon for a quarter width; the right-click menu also offers half and quarter. Drag the divider to resize. The right panel (split, browser, terminal, every tab) opens and closes without animation. Both threads must be on the same machine.
+- Hover another tab and click the columns icon (or right-click, **Open in split view**) to show it beside the current thread: half width, or the width you left if a split is already open. Option-click the icon for a quarter width; the right-click menu also offers half and quarter. Drag the divider to resize. The split opens and closes without animation. Both threads must be on the same machine.
 
 ### Sidebar
 
