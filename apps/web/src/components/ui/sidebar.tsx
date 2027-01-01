@@ -20,7 +20,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useResizeDrag } from "~/hooks/useResizeDrag";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { useClientSettings } from "~/hooks/useSettings";
 import {
   getLocalStorageItem,
   setLocalStorageItem,
@@ -314,11 +313,8 @@ function Sidebar({
   const { isMobile, state, openMobile, setOpenMobile, setMobileSheetMounted } = useSidebar();
   const gt = useGT();
   // Not usePanelAnimationSettings: its navigation suppression would snap the sheet shut mid-exit when an item navigates.
-  const panelAnimationDurationMs = useClientSettings(
-    (settings) => settings.panelAnimationDurationMs,
-  );
-  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const panelAnimationsActive = panelAnimationDurationMs > 0 && !prefersReducedMotion;
+  // Fork: panels snap, as in usePanelAnimationSettings.
+  const panelAnimationsActive = false;
   const offcanvasCollapsed = !isMobile && collapsible === "offcanvas" && state === "collapsed";
 
   const resolvedResizable = resolveSidebarResizable({ collapsible, isMobile, resizable });

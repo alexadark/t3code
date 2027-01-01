@@ -223,8 +223,8 @@ function ThreadTab(props: {
               aria-label={props.inSplit ? gt`Close split view` : gt`Open in split view`}
               aria-pressed={props.inSplit}
               className={cn(
-                "shrink-0 focus-visible:opacity-100",
-                props.inSplit ? "text-foreground" : "opacity-0 group-hover:opacity-100",
+                "shrink-0",
+                props.inSplit ? "text-foreground" : "opacity-50 hover:opacity-100",
               )}
               onClick={(event) =>
                 props.onToggleSplit(ref, event.currentTarget, event.altKey ? 1 / 4 : "keep")
