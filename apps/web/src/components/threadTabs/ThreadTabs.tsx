@@ -16,11 +16,10 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
-import { isRightPanelOpen, useRightPanelStore } from "../../rightPanelStore";
+import { useRightPanelStore } from "../../rightPanelStore";
 import { useQuietThreadShells } from "../../state/entities";
 import { textDirection } from "../../textDirection";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { isFocusThread } from "../focus/forkFocus.logic";
 import { threadTabKey, threadTabsFor } from "./threadTabs.logic";
 import { useThreadTabsStore } from "./threadTabsStore";
@@ -69,15 +68,13 @@ export function ThreadTabs({ activeRef }: { readonly activeRef: ScopedThreadRef 
     closeTabs([key]);
   };
 
-  /** `fraction` is the panel's share of the row; `keep` leaves an open split's width as it is. */
-  const split = (ref: ScopedThreadRef, origin: HTMLElement, fraction: number | "keep") => {
-    const panelOpen = isRightPanelOpen(activeRef);
-    const share = fraction === "keep" ? (panelOpen ? null : 1 / 2) : fraction;
+  const split = (ref: ScopedThreadRef, origin: HTMLElement) => {
+    // Halves the row the chat and the panel share; the divider still drags.
     const row = origin.closest("[data-chat-column]")?.parentElement;
-    if (row && share !== null) {
+    if (row) {
       writeLocalStorageValue(
         sharedPanelWidth ? "t3code:preview-panel-width" : `t3code:preview-panel-width:${activeKey}`,
-        Math.round(row.clientWidth * share),
+        Math.round(row.clientWidth / 2),
         null,
         Schema.NullOr(Schema.Finite),
       );
@@ -121,7 +118,7 @@ function ThreadTab(props: {
   readonly onOpen: () => void;
   readonly onClose: () => void;
   readonly onCloseOthers: () => void;
-  readonly onSplit: (ref: ScopedThreadRef, origin: HTMLElement, fraction: number | "keep") => void;
+  readonly onSplit: (ref: ScopedThreadRef, origin: HTMLElement) => void;
 }) {
   const gt = useGT();
   const ref = parseScopedThreadKey(props.tabKey);
@@ -140,21 +137,13 @@ function ThreadTab(props: {
     const origin = event.currentTarget;
     const clicked = await api.contextMenu.show(
       [
-        ...(canSplit
-          ? ([
-              { id: "split", label: gt`Open in split view` },
-              { id: "split-half", label: gt`Open in split view, half width` },
-              { id: "split-quarter", label: gt`Open in split view, quarter width` },
-            ] as const)
-          : []),
+        ...(canSplit ? [{ id: "split", label: gt`Open in split view` } as const] : []),
         { id: "close", label: gt`Close tab` },
         { id: "close-others", label: gt`Close other tabs` },
       ] as const,
       { x: event.clientX, y: event.clientY },
     );
-    if (clicked === "split") props.onSplit(ref, origin, "keep");
-    else if (clicked === "split-half") props.onSplit(ref, origin, 1 / 2);
-    else if (clicked === "split-quarter") props.onSplit(ref, origin, 1 / 4);
+    if (clicked === "split") props.onSplit(ref, origin);
     else if (clicked === "close") props.onClose();
     else if (clicked === "close-others") props.onCloseOthers();
   };
@@ -192,22 +181,14 @@ function ThreadTab(props: {
         {shell.title}
       </button>
       {canSplit ? (
-        <SharedTooltipTrigger
-          render={
-            <button
-              type="button"
-              aria-label={gt`Open in split view`}
-              className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-              onClick={(event) =>
-                props.onSplit(ref, event.currentTarget, event.altKey ? 1 / 4 : "keep")
-              }
-            >
-              <Columns2Icon className="size-3" />
-            </button>
-          }
-          label={gt`Split view. Option-click for a quarter width.`}
-          side="bottom"
-        />
+        <button
+          type="button"
+          aria-label={gt`Open in split view`}
+          className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          onClick={(event) => props.onSplit(ref, event.currentTarget)}
+        >
+          <Columns2Icon className="size-3" />
+        </button>
       ) : null}
       <button
         type="button"

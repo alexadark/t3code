@@ -33,8 +33,6 @@ interface PreviewPanelShellProps {
   /** Use a distinct key per surface to keep remembered widths independent. */
   widthStorageKey?: string;
   defaultWidth?: number;
-  /** Fork: false opens and closes at once, for panels heavy enough to jank a width animation. */
-  animateWidth?: boolean;
   onMouseDown?: MouseEventHandler<HTMLDivElement>;
   onMouseUp?: MouseEventHandler<HTMLDivElement>;
   children: ReactNode;
@@ -118,13 +116,7 @@ function PreviewPanelShellFrame(
       enabled: widthTransition.open !== open,
     });
   }
-  // A closing panel keeps the choice it opened with; its surfaces may already be gone.
-  const [openedAnimated, setOpenedAnimated] = useState(props.animateWidth ?? true);
-  if (open && openedAnimated !== (props.animateWidth ?? true)) {
-    setOpenedAnimated(props.animateWidth ?? true);
-  }
-  const animateWidth = open ? (props.animateWidth ?? true) : openedAnimated;
-  const suppressWidthTransition = collapsible && (!widthTransition.enabled || !animateWidth);
+  const suppressWidthTransition = collapsible && !widthTransition.enabled;
   const attachHost = (host: HTMLDivElement) => {
     hostRef.current = host;
     const stopObservingRow = observeRow(host);
@@ -205,7 +197,7 @@ function PreviewPanelShellFrame(
           : "w-full",
         collapsible &&
           "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
-        collapsible && open && animateWidth && "[[data-panel-animations=true]_&]:starting:w-0!",
+        collapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",
         collapsible && !open && "pointer-events-none",
       )}
       style={
