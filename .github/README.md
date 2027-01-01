@@ -42,7 +42,7 @@ Only the **web frontend** changes. You keep the official desktop app and server,
 | [Focus brief](#focus-brief)                               | A short brief of the last 3 hours of work, rewritten in the background.                          |
 | [Thread tabs and split view](#thread-tabs-and-split-view) | Tabs for the threads of the open group or project; two threads side by side.                     |
 | [Sidebar](#sidebar)                                       | Thread groups inside project folders, an In progress marker, calmer folding.                     |
-| [Voice mode](#voice-mode)                                 | Finished replies read aloud as a short summary, including on iPhone.                             |
+| [Voice mode](#voice-mode-in-progress) (in progress)       | Finished replies read aloud as a short summary, including on iPhone.                             |
 | [Composer](#composer-and-threads)                         | Context usage, subscription limits, machine CPU and RAM, sub-thread button.                      |
 
 The screenshots use demo projects and the free `Replay (dev)` provider.
@@ -87,7 +87,9 @@ The screenshots use demo projects and the free `Replay (dev)` provider.
 - Thread titles follow the conversation as it moves on.
 - Global thread spacing setting.
 
-### Voice mode
+### Voice mode (in progress)
+
+Still rough: expect it not to work every time.
 
 - Start a message with `voice`: every finished reply in that thread is read aloud as a short English summary. `normal` turns it off. The mode is per thread and per device.
 - Dictated messages get a spoken summary automatically (**Settings → Voice → Read aloud**).
@@ -123,7 +125,7 @@ The frontend must match the version of your desktop app and server. If this bran
 
 ### On your phone, as a home-screen app
 
-Novadesk also runs on iPhone and Android as a web app (PWA) installed on the home screen, with the dashboard, Focus brief and voice mode.
+Novadesk also runs on iPhone and Android as a web app (PWA) installed on the home screen, with the dashboard and the Focus brief.
 
 The custom frontend setting above only changes the desktop window. For a phone, the T3 Code server itself has to serve the fork's UI:
 
