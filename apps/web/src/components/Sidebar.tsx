@@ -703,6 +703,25 @@ function useSidebarThreads(input: {
           const showAll =
             workingOnly || (!collapsed && showAllFolderKeys.has(folder.group.projectKey));
           const all = adjacentGroupMembers(folder.threads);
+          if (singleFolderMode && !collapsed && !showAll) {
+            // Single-folder mode lists every group heading; the preview cuts only ungrouped threads.
+            let ungrouped = 0;
+            const listed = all.filter(
+              (thread) =>
+                thread.group != null ||
+                threadShellKey(thread) === routeRowThreadKey ||
+                ungrouped++ < PROJECT_FOLDER_PREVIEW_COUNT,
+            );
+            const hidden = all.filter((thread) => !listed.includes(thread));
+            return {
+              group: folder.group,
+              collapsed,
+              allThreads: all,
+              threads: listed,
+              hiddenThreads: hidden,
+              canShowLess: false,
+            };
+          }
           // A closed folder previews nothing; either way the open thread stays listed. The preview
           // never cuts a thread group in two.
           let previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
@@ -1626,6 +1645,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       threadKeys: allOrderedThreadKeys,
       settledThreads,
       loadedThreads: threads,
+      singleFolderGroup: singleFolderMode && !workingOnlyActive,
     });
   // Unpin group also covers pinned members the outline hides (other projects, snoozed, settled),
   // since any of them would bring the group back to Pinned.
@@ -4467,7 +4487,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));
                           }}
                           onToggle={() => {
-                            toggleGroup(outline.collapseKey);
+                            toggleGroup(outline);
                             useThreadTabsStore
                               .getState()
                               .setScope({ kind: "group", groupId: outline.group.id });

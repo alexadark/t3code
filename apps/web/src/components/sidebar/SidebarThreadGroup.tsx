@@ -92,6 +92,8 @@ interface Outline {
   readonly active: boolean;
   readonly collapsed: boolean;
   readonly collapseKey: string;
+  /** Heads threads inside a boring-mode project folder. */
+  readonly inFolder: boolean;
   readonly sharedWakeAt: string | null;
 }
 
@@ -155,6 +157,8 @@ function sidebarOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
   folders: ReadonlyArray<readonly Thread[]>,
   toggled: ReadonlySet<string>,
+  /** Single-folder mode: the one folder group that is open. Undefined outside that mode. */
+  openFolderGroupId: string | null | undefined,
   activeKey: string | null,
   settledThreads: readonly Thread[],
   loadedThreads: readonly Thread[],
@@ -173,7 +177,8 @@ function sidebarOutlines(
     ...folders.map((threads) => ["active", threads] as const),
   ] satisfies ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>;
   const ids = new Set<string>();
-  for (const [section, threads] of lists) {
+  for (const [listIndex, [section, threads]] of lists.entries()) {
+    const inFolder = listIndex >= sections.length;
     for (const [groupId, members] of threadGroups(threads)) {
       const keys = members.map((t) => scopedThreadKey(scopeThreadRef(t.environmentId, t.id)));
       let id = `group:${section}:${groupId}`;
@@ -195,7 +200,11 @@ function sidebarOutlines(
           section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
         active,
         collapseKey: key,
-        collapsed: toggled.has(key) !== (startsCollapsed(section) || !busy),
+        inFolder,
+        collapsed:
+          inFolder && openFolderGroupId !== undefined
+            ? openFolderGroupId !== groupId
+            : toggled.has(key) !== (startsCollapsed(section) || !busy),
         sharedWakeAt:
           section === "snoozed" && members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
             ? (members[0]!.snoozedUntil ?? null)
@@ -228,14 +237,38 @@ export function useSidebarOutlines(input: {
   readonly settledThreads: readonly Thread[];
   /** Every loaded thread, so a heading finds its group's icon in a closed section. */
   readonly loadedThreads: readonly Thread[];
+  /** Folder groups open one at a time: the one opened last, or the open thread's. */
+  readonly singleFolderGroup: boolean;
 }) {
   const { routeKey, threadKeys } = input;
+  const routeGroupId =
+    input.folders
+      .flat()
+      .find((t) => scopedThreadKey(scopeThreadRef(t.environmentId, t.id)) === routeKey)?.group
+      ?.id ?? null;
+  const [folderGroup, setFolderGroup] = useState<{
+    routeGroupId: string | null;
+    openId: string | null;
+  }>({ routeGroupId, openId: routeGroupId });
+  // Opening a thread in another group makes that group the open one.
+  if (folderGroup.routeGroupId !== routeGroupId) {
+    setFolderGroup({ routeGroupId, openId: routeGroupId });
+  }
   const [stored, setStored] = useLocalStorage(
     COLLAPSED_GROUPS_KEY,
     NO_COLLAPSED_GROUPS,
     CollapsedGroupIds,
   );
-  const toggleGroup = (key: string) => {
+  const toggleGroup = (outline: Outline) => {
+    if (outline.inFolder && input.singleFolderGroup) {
+      const groupId = outline.group.id;
+      setFolderGroup((current) => ({
+        ...current,
+        openId: current.openId === groupId ? null : groupId,
+      }));
+      return;
+    }
+    const key = outline.collapseKey;
     // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
     setStored((ids) =>
       ids.includes(key)
@@ -247,6 +280,7 @@ export function useSidebarOutlines(input: {
     input.sections,
     input.folders,
     new Set(stored),
+    input.singleFolderGroup ? folderGroup.openId : undefined,
     routeKey,
     input.settledThreads,
     input.loadedThreads,

@@ -38,7 +38,7 @@ All fork work lives on the `custom` branch, one small commit per feature (`git l
 ### Sidebar
 
 - Thread groups shown inside project folders; drag a thread onto a group to join it, onto its folder to leave it; **+** on a group heading starts a thread there. A new group gets a random color.
-- Single-folder mode: opening a project folder closes the others (header toggle, on by default).
+- Single-folder mode: opening a project folder closes the others (header toggle, on by default). An open folder lists every group heading, and opening a group closes the others; opening a thread opens its group.
 - Quiet projects and groups start folded; folded folders show a green check for unread finished work.
 - **In progress** marker (orange dot) keeps threads you want to come back to, visible on folded folders too.
 - Delete settled threads from the row without a confirmation dialog.
