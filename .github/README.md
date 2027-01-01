@@ -1,6 +1,8 @@
-# An unofficial fork of T3 Code for running many agents at once
+# Novadesk
 
-This is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code). It adds a layer for people who keep a lot of agent threads going at the same time: an agents dashboard, a Focus brief of recent work, thread tabs with split view, thread groups in the sidebar and spoken replies.
+**An unofficial fork of T3 Code for running many agents at once.**
+
+Novadesk is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code). It adds a layer for people who keep a lot of agent threads going at the same time: an agents dashboard, a Focus brief of recent work, thread tabs with split view, thread groups in the sidebar and spoken replies.
 
 Only the **web frontend** changes. You keep the official desktop app and server, which keep updating themselves. The fork's UI loads on top of them through T3 Code's built-in [custom frontend](../docs/user/custom-frontends.md) support, and you can go back to the official UI in one click.
 
@@ -10,12 +12,12 @@ Only the **web frontend** changes. You keep the official desktop app and server,
 
 ## Contents
 
-- [What the fork adds](#what-the-fork-adds)
+- [What Novadesk adds](#what-novadesk-adds)
 - [Install](#install)
 - [Update to a new T3 Code release](#update-to-a-new-t3-code-release)
 - [Make it yours](#make-it-yours)
 
-## What the fork adds
+## What Novadesk adds
 
 | Feature                                                   | In short                                                                                         |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -89,8 +91,8 @@ You need the official T3 Code desktop app and [Vite+](../docs/operations/00_deve
 2. Clone the fork and build the frontend:
 
    ```sh
-   git clone -b custom https://github.com/alexadark/t3code.git
-   cd t3code
+   git clone -b custom https://github.com/alexadark/novadesk.git
+   cd novadesk
    vp i
    cd apps/web && vp build
    ```

@@ -6,7 +6,7 @@ Alexandra's customizations of T3 Code and the protocol that keeps them on top of
 
 | What                       | Where                                                                            |
 | -------------------------- | -------------------------------------------------------------------------------- |
-| Fork                       | `github.com/alexadark/t3code` (`origin`), branch `custom`                        |
+| Fork                       | `github.com/alexadark/novadesk` (`origin`), branch `custom`                      |
 | Upstream                   | `github.com/pingdotgg/t3code` (`upstream`), never pushed to                      |
 | Checkout and builds        | Mac mini (`server` role), `~/DEV/personal-projects/t3code`                       |
 | T3 Code server             | Mac mini, home `~/.t3code`, port 3774, LaunchAgent `com.alexandra.t3code`        |
