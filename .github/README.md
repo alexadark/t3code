@@ -128,7 +128,7 @@ Novadesk also runs on iPhone and Android as a web app (PWA) installed on the hom
 The custom frontend setting above only changes the desktop window. For a phone, the T3 Code server itself has to serve the fork's UI:
 
 1. **Serve the build from your server.** The server serves the `client` folder next to its binary (`~/.t3code/runtime/versions/<version>/client`). Keep a copy of the original, then copy `apps/web/dist` over it. No restart needed. [`fork/server-ui.sh`](../fork/server-ui.sh) does this and `fork/server-ui.sh restore` puts the official UI back.
-2. **Give it an HTTPS address.** Safari only allows the microphone and home-screen install on HTTPS. With Tailscale, `tailscale serve --bg --https=8444 http://127.0.0.1:3774` gives the server a private address on your tailnet (use Serve, never Funnel).
+2. **Give it an HTTPS address.** Phones only allow the microphone (voice input) on HTTPS. With Tailscale, `tailscale serve --bg --https=8444 http://127.0.0.1:3774` gives the server a private address on your tailnet (use Serve, never Funnel).
 3. **Pair the phone.** Run `t3 pair` on the server, replace the link's origin with your HTTPS address, and open it on the phone.
 4. **Add it to the home screen.** iPhone: Safari → Share → **Add to Home Screen**. Android: Chrome menu → **Install app**.
 
