@@ -1,67 +1,91 @@
-# T3 Code, Alexandra's fork
+# An unofficial fork of T3 Code for running many agents at once
 
-A personal fork of [T3 Code](https://github.com/pingdotgg/t3code) that adds a layer for running many agent threads in parallel: a Focus brief, an agents dashboard, voice replies, a calmer sidebar and a richer composer.
+This is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code). It adds a layer for people who keep a lot of agent threads going at the same time: an agents dashboard, a Focus brief of recent work, thread tabs with split view, thread groups in the sidebar and spoken replies.
 
-Only the **web frontend** changes. You keep the official desktop app and server, which update themselves; the fork's UI loads on top of them through T3 Code's built-in custom frontend support.
+Only the **web frontend** changes. You keep the official desktop app and server, which keep updating themselves. The fork's UI loads on top of them through T3 Code's built-in [custom frontend](../docs/user/custom-frontends.md) support, and you can go back to the official UI in one click.
 
-> Not affiliated with or endorsed by T3 Tools. "T3 Code" is their trademark; see [TRADEMARK.md](../TRADEMARK.md). The upstream README is [here](../README.md).
+> **Unofficial.** This project is not affiliated with, endorsed by or maintained by T3 Tools, Inc. "T3 Code" is their trademark; see [TRADEMARK.md](../TRADEMARK.md). The upstream README is [here](../README.md).
 
-All fork work lives on the `custom` branch, one small commit per feature (`git log upstream/main..custom`). The fork's own sync scripts live in [`fork/`](../fork).
+![The agents dashboard: threads sorted into Needs you, Working, In progress and Finished, with project and group filters](./readme/fork/dashboard.jpg)
 
-## Features
+## Contents
 
-### Focus: a brief of your recent work
+- [What the fork adds](#what-the-fork-adds)
+- [Install](#install)
+- [Update to a new T3 Code release](#update-to-a-new-t3-code-release)
+- [Make it yours](#make-it-yours)
 
-- Pinned **Focus** row at the top of the sidebar, also in the command palette (**Open Focus**).
-- A scheduled task rewrites the brief every 15 minutes in a fresh session, and only when another thread got a message since the last one.
-- It reads the threads active in the last 3 hours plus those marked In progress, and lists what you need to pick up, what just finished, with thread links.
-- Each brief line starting with a thread link has a **Done** box: checking it settles the thread; unchecking reopens it.
-- Runs on DeepSeek V4.1 Flash through OpenCode when available, otherwise Claude Haiku. The refresh button runs it immediately.
-- Ask follow-up questions in the Focus thread with the normal composer.
-- The prompt is written for its author (French section headings, first name). Edit `FOCUS_BRIEF_PROMPT` in `apps/web/src/components/focus/forkFocus.logic.ts` to make it yours.
+## What the fork adds
+
+| Feature                                                   | In short                                                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Agents dashboard](#agents-dashboard)                     | Every thread in columns by state, with the thread open beside it. `Cmd+E` jumps to the next one. |
+| [Focus brief](#focus-brief)                               | A short brief of the last 3 hours of work, rewritten in the background.                          |
+| [Thread tabs and split view](#thread-tabs-and-split-view) | Tabs for the threads of the open group or project; two threads side by side.                     |
+| [Sidebar](#sidebar)                                       | Thread groups inside project folders, an In progress marker, calmer folding.                     |
+| [Voice mode](#voice-mode)                                 | Finished replies read aloud as a short summary, including on iPhone.                             |
+| [Composer](#composer-and-threads)                         | Context usage, subscription limits, machine CPU and RAM, sub-thread button.                      |
+
+The screenshots use demo projects and the free `Replay (dev)` provider.
 
 ### Agents dashboard
 
-- **Dashboard**: the row at the top of the sidebar (or the grid icon at the bottom, or **Open agents dashboard** in the command palette). It shows threads in columns: Needs you, Working, In progress (orange dot), Finished and Failed; an empty column is hidden. Cards show the thread's project and, when it has one, its group as a colored tag; the chips at the top filter by project and by group, and both filters are remembered.
-- Click a card and the thread opens beside the columns, so you work in it with the board still in view. ✕ at the right of the thread's header closes the thread and shows the board alone again (⤢ in the board's header does the same); ✕ in the board's header closes the board. Drag the line between the two to resize; the width is remembered. Hover a card to mark it In progress or remove the mark (◉), move it into a group, a new one or none, settle it (✓) or delete it. With the board up, a thread opened from anywhere shows beside it.
-- The count on the Dashboard row is the number of threads in Needs you; the app badge shows it too.
-- **Next** (the ⏭ button on the row and in the board's header, or `Cmd+E`): opens the next thread to work on, Needs you first, then In progress.
-- **Working only** button in the sidebar header lists only threads at work; its badge counts them.
+![The dashboard beside an open thread that waits for an answer, with the thread's group in the sidebar](./readme/fork/board-beside-thread.jpg)
 
-### Voice mode
+- **Open it:** the **Dashboard** row at the top of the sidebar, the grid icon at the bottom, or **Open agents dashboard** in the command palette.
+- **Columns:** Needs you, Working, In progress, Finished and Failed. Empty columns are hidden.
+- **Cards:** each shows the thread's project and group. Chips at the top filter by project and by group; both filters are remembered.
+- **Work beside the board:** click a card and the thread opens next to the columns. Drag the line between them to resize. ✕ on the thread goes back to the full board; ✕ on the board closes it.
+- **Card actions on hover:** mark or unmark In progress, move to a group (new or existing), settle or delete.
+- **Next (`Cmd+E`, or ⏭):** opens the next thread to work on, Needs you first, then In progress.
+- **Counts:** the Dashboard row and the app badge show how many threads need you. The **Working only** button in the sidebar header lists only threads at work.
 
-- Start a message with `voice` to have every finished reply in that thread spoken as a short English summary, typed or dictated.
-- `normal` turns it off. The mode is per thread and per device.
-- Dictated messages trigger a spoken summary automatically (toggle in **Settings → Voice → Read aloud**).
-- Works on iPhone as a home-screen web app: any tap unlocks audio so replies play without an extra tap.
+### Focus brief
 
-### Sidebar
-
-- Thread groups shown inside project folders; drag a thread onto a group to join it, onto its folder to leave it; **+** on a group heading starts a thread there. A new group gets a random color.
-- Single-folder mode: opening a project folder closes the others (header toggle, on by default). An open folder lists every group heading, and opening a group closes the others; opening a thread opens its group.
-- Quiet projects and groups start folded; folded folders show a green check for unread finished work.
-- **In progress** marker (orange dot) keeps threads you want to come back to, visible on folded folders too.
-- Delete settled threads from the row without a confirmation dialog.
-- Thread titles follow the conversation as it moves on.
-- Global thread spacing setting.
+- A pinned **Focus** row at the top of the sidebar, also **Open Focus** in the command palette.
+- Every 15 minutes, when another thread got a message since the last run, a fresh session rewrites the brief from the threads active in the last 3 hours and those marked In progress: what to pick up next, what just finished, with links to each thread.
+- Lines that start with a thread link have a **Done** box. Checking it settles the thread; unchecking reopens it.
+- Runs on DeepSeek V4.1 Flash through a Command Code provider (instance id `commandcode`) when one is set up, otherwise Claude Haiku. The refresh button runs it right away.
+- Ask follow-up questions in the Focus thread with the normal composer.
+- The prompt is written for its author (French headings, first name). Edit `FOCUS_BRIEF_PROMPT` in [`forkFocus.logic.ts`](../apps/web/src/components/focus/forkFocus.logic.ts) to make it yours.
 
 ### Thread tabs and split view
 
-- Tabs under the header list the open thread's group, or its whole project when it has no group: unsettled, unsnoozed threads, oldest first. Clicking a group or a project in the sidebar shows its threads as tabs until you open a thread from somewhere other than a tab. ✕ or middle-click hides one until you open the thread again; right-click also offers **Close other tabs**.
-- Hover another tab and click the columns icon (or right-click, **Open in split view**) to show it beside the current thread, half and half. Drag the divider to resize; ✕ on the side tab closes it. Both threads must be on the same machine.
+![Two threads of the same group side by side, with the group's tabs above the left one](./readme/fork/split-view.jpg)
+
+- Tabs under the header list the open thread's group, or its whole project when it has no group: unsettled and unsnoozed threads, oldest first.
+- Clicking a group or project in the sidebar shows its threads as tabs.
+- ✕ or middle-click hides a tab until you open that thread again. Right-click for **Close other tabs**.
+- Hover another tab and click the columns icon (or right-click, **Open in split view**) to show it beside the current thread. Drag the divider to resize. Both threads must be on the same machine.
+
+### Sidebar
+
+- **Thread groups inside project folders.** Drag a thread onto a group to join it, onto its folder to leave it. **+** on a group heading starts a thread there. New groups get a random color. Thread groups are an upstream beta: turn them on in **Settings → Labs → Thread groups**.
+- **One folder open at a time** (header toggle, on by default). An open folder lists all its groups, and one group is open at a time.
+- **In progress marker:** an orange dot on threads you want to come back to, also shown on folded folders.
+- Quiet projects and groups start folded; a green check on a folded folder means finished work you haven't read.
+- Settled threads delete from the row without a confirmation dialog.
+- Thread titles follow the conversation as it moves on.
+- Global thread spacing setting.
+
+### Voice mode
+
+- Start a message with `voice`: every finished reply in that thread is read aloud as a short English summary. `normal` turns it off. The mode is per thread and per device.
+- Dictated messages get a spoken summary automatically (**Settings → Voice → Read aloud**).
+- Works on iPhone as a home-screen web app: any tap unlocks audio, so replies play without an extra tap.
 
 ### Composer and threads
 
 - Context usage under the model name, measured against the auto-compact threshold when one is set.
-- Card under the composer: subscription limits with small progress bars, machine name (local projects too), live CPU and RAM.
-- Header button starts a sub-thread from any thread.
-- Chat messages follow the prompt font size, for every theme.
+- A card under the composer with subscription limits, the machine's name and its live CPU and RAM.
+- A header button starts a sub-thread from any thread.
+- Chat messages follow the prompt font size in every theme.
 
-## Use it
+## Install
 
 You need the official T3 Code desktop app and [Vite+](../docs/operations/00_development.md) (`vp`).
 
-1. Check your version in **About T3 Code**.
+1. Note your app version in **About T3 Code**.
 2. Clone the fork and build the frontend:
 
    ```sh
@@ -71,14 +95,12 @@ You need the official T3 Code desktop app and [Vite+](../docs/operations/00_deve
    cd apps/web && vp build
    ```
 
-3. In the desktop app, open **View → Use Custom Frontend…**, browse to `apps/web/dist`, and choose **Trust and Use**.
+3. In the desktop app, open **View → Use Custom Frontend…**, choose `apps/web/dist`, then **Trust and Use**.
 4. To go back to the official UI: **View → Restore Bundled Frontend**.
 
-The frontend must match the version of your desktop app and servers. If this branch is on a newer or older release than your app, rebase it first (next section).
+The frontend must match the version of your desktop app and server. If this branch is on another release than your app, rebase it first (next section). Live editing and Tailscale setups are covered upstream in [custom-frontends.md](../docs/user/custom-frontends.md).
 
-Full upstream guide, including live editing and Tailscale: [docs/user/custom-frontends.md](../docs/user/custom-frontends.md).
-
-> **Only run code you trust.** A custom frontend runs with your desktop permissions: it can read conversations and run commands on connected environments.
+> **Only run code you trust.** A custom frontend runs with your desktop permissions: it can read your conversations and run commands on connected environments.
 
 ## Update to a new T3 Code release
 
@@ -88,14 +110,14 @@ When the desktop app updates, put the fork back on top of the matching release t
 git remote add upstream https://github.com/pingdotgg/t3code.git  # once
 git fetch upstream --tags
 git checkout custom
-git rebase v<version>        # e.g. v0.1.18, as shown in About T3 Code
+git rebase v<version>        # the version shown in About T3 Code, e.g. v0.1.18
 vp i
 cd apps/web && vp build
 ```
 
-- On conflicts: keep the fork's intent, adopt upstream's new APIs, `git rebase --continue`.
+- On conflicts, keep the fork's intent and adopt upstream's new APIs, then `git rebase --continue`.
 - The desktop window reloads by itself when the new `index.html` lands.
-- Or paste this into an agent thread in your checkout:
+- Or ask an agent in your checkout:
 
   ```text
   Update my T3 Code fork to match the desktop app I have installed,
@@ -104,21 +126,17 @@ cd apps/web && vp build
   conflicts you resolved before I reload.
   ```
 
-### How this fork automates it
+**How the author automates it:** [`fork/sync.sh`](../fork/sync.sh) rebases onto the tag, builds, moves a Mac mini server to the same version, serves the fork UI from that server for phones and browsers, copies the build to the MacBook running the desktop app, and pushes. A LaunchAgent runs it every 30 minutes when the app version changes. Machine names and paths are specific to that setup; see [`fork/CONTEXT.md`](../fork/CONTEXT.md) before reusing it.
 
-[`fork/sync.sh`](../fork/sync.sh) does the whole loop on the author's setup (a Mac mini server plus a MacBook running the desktop app): rebase onto the tag, build, move the server to the same version, serve the fork UI from the server for phones and browsers, copy the build to the MacBook, push. A LaunchAgent runs it every 30 minutes when the desktop app version changes. Details in [`fork/CONTEXT.md`](../fork/CONTEXT.md). Machine names and paths are specific to that setup; adapt them before reusing.
+## Make it yours
 
-## Fork it and make it yours
-
-Fork this repository (or upstream directly) and customize on your own branch.
-
-- Start from the release tag that matches your desktop app.
-- Keep one small commit per change, and prefer new files over edits to upstream files: rebases stay cheap.
+- **Cherry-pick what you want.** Each feature is its own `feat(fork): …` commit on `custom` (`git log upstream/main..custom`).
+- **Or fork and customize on your own branch**, starting from the release tag that matches your desktop app.
+- Keep one small commit per change and prefer new files over edits to upstream files: rebases stay cheap.
 - Stay on the stable channel; every nightly would need its own rebase.
-- Appearance-only changes belong in a theme, not in a fork.
-- Ask an agent in T3 Code to build features for you, then rebuild `apps/web` and the window reloads.
-- Cherry-pick only the features you want from `custom`: each is its own `feat(fork): …` commit.
+- Appearance-only changes belong in a theme, not a fork.
+- Ask an agent in T3 Code to build a feature, rebuild `apps/web`, and the window reloads.
 
 ## License
 
-MIT, like upstream, for source code only. See [LICENSE](../LICENSE) and [TRADEMARK.md](../TRADEMARK.md).
+MIT, like upstream, for source code only. T3 Code's name, logos and branding are not covered; see [LICENSE](../LICENSE) and [TRADEMARK.md](../TRADEMARK.md).
