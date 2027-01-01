@@ -23875,8 +23875,11 @@
     " ponownie z przycisku aktualizacji."
   ],
   "b00b84fd46d9ecba": "Otwórz w widoku dzielonym",
+  "219141434f70becf": "Otwórz w widoku podzielonym, połowa",
+  "03a775edfa797067": "Otwórz w widoku podzielonym, ćwierć",
   "fde4e843d123ffe2": "Zamknij kartę",
   "5cd8bf7293ce509b": "Zamknij pozostałe karty",
+  "904d0bf0577b90e3": "Widok podzielony. Option-klik dla ćwierci szerokości.",
   "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
